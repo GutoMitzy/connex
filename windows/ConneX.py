@@ -26,9 +26,10 @@ def run():
 
 if __name__ == "__main__":
     freeze_support()
+    interactive = not any(arg in sys.argv for arg in ("--simular", "--verificar-pacote"))
     try:
         run()
     except Exception as exc:
-        if "--verificar-pacote" not in sys.argv:
+        if interactive:
             messagebox.showerror("ConneX", str(exc))
         raise
