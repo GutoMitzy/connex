@@ -93,7 +93,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         Uri uri = intent == null ? null : intent.getData();
         if (uri == null || !"connex".equals(uri.getScheme()) || !"pair".equals(uri.getHost())) return;
         String ip = uri.getQueryParameter("host"), key = uri.getQueryParameter("key");
-        if (!validIp(ip) || key == null || !key.matches("[a-fA-F0-9]{32}")) return;
+        if (!validIp(ip) || !localDestination(ip) || key == null || !key.matches("[a-fA-F0-9]{32}")) return;
         disconnect();
         host.setText(ip);
         secret.setText(key);
@@ -106,10 +106,18 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         return true;
     }
 
+    private static boolean localDestination(String ip) {
+        String[] octets = ip.split("\\\\.");
+        int first = Integer.parseInt(octets[0]), second = Integer.parseInt(octets[1]);
+        return first == 10 || (first == 192 && second == 168)
+                || (first == 172 && second >= 16 && second <= 31)
+                || (first == 169 && second == 254);
+    }
+
     private void connect() {
         String ip = host.getText().toString().trim();
         String value = secret.getText().toString().trim();
-        if (!validIp(ip)) { host.setError("Informe um IPv4 válido."); return; }
+        if (!validIp(ip) || !localDestination(ip)) { host.setError("Informe o IPv4 privado do receptor na rede local."); return; }
         byte[] key;
         try { key = Wire.hexKey(value); } catch (IllegalArgumentException e) { secret.setError(e.getMessage()); return; }
         prefs.edit().putString("host", ip).putString("key", value).apply();
