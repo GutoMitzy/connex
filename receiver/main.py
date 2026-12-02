@@ -69,7 +69,15 @@ def main():
     bridge = None
     worker = None
     try:
-        sink = (lambda state: None) if args.diagnostico else Xbox()
+        mode = "Diagnóstico"
+        sink = lambda state: None
+        if not args.diagnostico:
+            try:
+                sink = Xbox()
+                mode = "Xbox 360 virtual"
+            except Exception as driver_error:
+                mode = f"Diagnóstico · Xbox indisponível ({driver_error})"
+        ttk.Label(panel, text=mode, wraplength=340).grid(sticky="w")
         bridge = Bridge(key, sink, messages.put)
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind(("0.0.0.0", PORT))
@@ -82,7 +90,6 @@ def main():
                 messages.put(f"Receptor interrompido: {exc}")
         worker = threading.Thread(target=receive, daemon=True)
         worker.start()
-        mode = "Diagnóstico" if args.diagnostico else "Xbox 360 virtual"
         status.set(f"{mode} · aguardando o celular.")
     except Exception as exc:
         status.set(f"Falha ao iniciar: {exc}. Verifique o ViGEmBus, as dependências e a porta UDP.")

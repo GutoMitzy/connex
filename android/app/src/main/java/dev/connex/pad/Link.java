@@ -75,6 +75,7 @@ final class Link extends Thread {
                 }
                 try {
                     if (session == 0 && now-lastSend >= 100) {
+                        status = "Aguardando resposta autenticada. Confira IPv4, chave e UDP 28761 na rede privada.";
                         socket.write(ByteBuffer.wrap(wire.encode(Wire.HELLO, client, 0, 0, Wire.NEUTRAL)));
                         lastSend = now;
                     } else if (session != 0) {
