@@ -1,8 +1,8 @@
 # ConneX
 
-Use um Nintendo Switch Pro Controller no PC através do Bluetooth do seu celular. O Android recebe os botões e analógicos e os envia por UDP ao receptor Windows na mesma rede. O jogo enxerga um controle Xbox 360 virtual.
+Use no PC um controle Bluetooth que o Android reconheça como gamepad ou joystick. Os botões e eixos disponíveis dependem do modelo e do mapeamento que o Android fornece. O Android recebe os botões e analógicos e os envia por UDP ao receptor Windows na mesma rede. O jogo enxerga um controle Xbox 360 virtual.
 
-**[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases/tag/v0.1.0-prototipo)** · [Execuções e pacotes do GitHub Actions](https://github.com/GutoMitzy/connex/actions/workflows/prototype.yml)
+**[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases/tag/v0.1.0-prototipo)**
 
 ## Instalar no Windows
 
@@ -16,45 +16,11 @@ Use um Nintendo Switch Pro Controller no PC através do Bluetooth do seu celular
 
 1. Use **Android 8.0 ou superior**. Baixe `ConneX-Android.apk` da mesma prévia. Abra o APK, permita a instalação por essa fonte se solicitado e toque em **Instalar**. Você pode retirar essa permissão depois. É um APK de depuração assinado para o protótipo. Compilações de depuração feitas em máquinas diferentes podem exigir desinstalar a versão anterior.
 2. Coloque o celular no Wi-Fi da mesma rede do PC. O PC também pode usar Ethernet. A comunicação do jogo é local.
-3. No Pro Controller do Switch, mantenha pressionado o pequeno botão **SYNC** ao lado da USB-C até os LEDs começarem a correr. No Android, abra **Configurações → Bluetooth → Parear novo dispositivo** e selecione o controle.
-4. Abra o **ConneX** e pressione um botão. A seção de diagnóstico deve exibir o nome do dispositivo. Mova os dois analógicos, teste o direcional e pressione ZL/ZR. Você já consegue testar essa parte com o receptor fechado.
+3. Coloque o controle Bluetooth em modo de pareamento conforme as instruções do fabricante. No Android, abra **Configurações → Bluetooth → Parear novo dispositivo** e selecione o controle.
+4. Abra o **ConneX** e pressione um botão. A seção de diagnóstico deve exibir o nome do dispositivo. Teste os botões, o direcional, os analógicos e os gatilhos disponíveis no seu controle. Você já consegue testar essa parte com o receptor fechado.
 5. Leia o QR do PC com a câmera ou leitor do Android e escolha abrir no ConneX. Se sua câmera só aceitar links de sites, digite o **IPv4** e a **chave de 32 caracteres** no app. Toque em **Conectar**. O app lembra os dados para a próxima sessão.
 6. Confira **Conectado · RTT … ms** no celular e os valores mudando no receptor. Em `joy.cpl → Propriedades → Testar`, confira novamente botões e eixos e depois abra o jogo. No emulador, selecione o dispositivo Xbox 360/XInput.
 7. Mantenha o ConneX em primeiro plano. A tela fica ligada durante o uso. Ao trocar de app ou bloquear o celular, a transmissão é encerrada. Ao voltar, toque em **Conectar** novamente.
-
-## Comandos e comportamento
-
-| Entrada do Pro Controller | Saída no Windows |
-| --- | --- |
-| A/B/X/Y | A/B/X/Y lógicos informados pelo Android. A opção **Trocar A ↔ B e X ↔ Y** inverte os dois pares e fica salva. Confira o botão inferior na tela de diagnóstico para escolher o layout por posição. |
-| + / − | Start / Back |
-| L / R e cliques dos analógicos | LB / RB e L3 / R3 |
-| ZL / ZR | LT / RT. Aceita tecla digital ou eixo conforme o aparelho. |
-| Direcional | D-pad por teclas ou eixos HAT, com diagonais |
-| Analógicos | Dois eixos por stick, com normalização do intervalo, inversão vertical para XInput e zona morta |
-
-Um celular e um controle físico por sessão. O primeiro controle externo usado fornece os inputs. A saída virtual permanece criada enquanto o receptor estiver aberto. Giroscópio, vibração, HOME, captura e uso com tela bloqueada ficam fora desta versão.
-
-## Testar sem o hardware
-
-**Somente com Python 3.11 e JDK 17+** na raiz do projeto:
-
-```powershell
-py -3.11 -m unittest discover -s tests -v
-```
-
-Os testes cobrem autenticação, pacotes truncados ou repetidos, ordem, lacunas, timeout, reconexão, reset e relatório Xbox. Um teste abre um socket UDP real. Outro compila o mesmo cliente Java usado pelo APK e o conecta ao receptor Python em loopback. Sem JDK, esse último teste é marcado como ignorado. A suíte roda em Windows e Linux no Actions.
-
-**Para ver a ponte em ação sem instalar driver**, execute estes comandos em dois terminais Windows. Use a pasta onde guardou o executável:
-
-```powershell
-.\ConneX-Windows.exe --diagnostico
-.\ConneX-Windows.exe --simular
-```
-
-O simulador confirma 80 estados, alterna botões A/B, gatilhos e analógicos e imprime RTT mediano e P95. No código-fonte, os equivalentes são `py -3.11 -m receiver.main --diagnostico` e `py -3.11 -m receiver.simulator`. Para testar o driver real, abra o receptor em modo normal e rode o simulador enquanto observa `joy.cpl`. Desconecte o celular antes de iniciar a simulação. Os dois clientes disputariam a mesma sessão.
-
-**Validação física sugerida.** Segure um botão, desligue o Wi-Fi e observe a liberação no PC. Reconecte, teste diagonais e aperte/solte A rapidamente. Compare o atraso no mesmo jogo com o controle em USB direto. O RTT mostrado mede a ida e volta entre os processos e inclui o processamento do receptor. O valor não mede Bluetooth, renderização ou tempo até a imagem aparecer.
 
 ## Compilar ou executar pelo código-fonte
 
