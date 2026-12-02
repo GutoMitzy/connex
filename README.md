@@ -2,7 +2,7 @@
 
 Use no PC um controle Bluetooth que o Android reconheça como gamepad ou joystick. Os botões e eixos disponíveis dependem do modelo e do mapeamento que o Android fornece. O Android recebe os botões e analógicos e os envia por UDP ao receptor Windows na mesma rede. O jogo enxerga um controle Xbox 360 virtual.
 
-**[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases/tag/v0.1.0-prototipo)**
+**[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases/tag/v0.1.1-prototipo)**
 
 ## Instalar no Windows
 
@@ -14,11 +14,11 @@ Use no PC um controle Bluetooth que o Android reconheça como gamepad ou joystic
 
 ## Instalar no Android e jogar
 
-1. Use **Android 8.0 ou superior**. Baixe `ConneX-Android.apk` da mesma prévia. Abra o APK, permita a instalação por essa fonte se solicitado e toque em **Instalar**. Você pode retirar essa permissão depois. É um APK de depuração assinado para o protótipo. Compilações de depuração feitas em máquinas diferentes podem exigir desinstalar a versão anterior.
+1. Use **Android 8.0 ou superior**. Baixe `ConneX-Android.apk` da mesma prévia. Abra o APK, permita a instalação por essa fonte se solicitado e toque em **Instalar**. Você pode retirar essa permissão depois. O APK distribuído tem a depuração desativada. Cada build de protótipo usa uma chave de assinatura temporária. Para substituir uma versão anterior, pode ser necessário desinstalá-la e parear o app novamente.
 2. Coloque o celular no Wi-Fi da mesma rede do PC. O PC também pode usar Ethernet. A comunicação do jogo é local.
 3. Coloque o controle Bluetooth em modo de pareamento conforme as instruções do fabricante. No Android, abra **Configurações → Bluetooth → Parear novo dispositivo** e selecione o controle.
 4. Abra o **ConneX** e pressione um botão. A seção de diagnóstico deve exibir o nome do dispositivo. Teste os botões, o direcional, os analógicos e os gatilhos disponíveis no seu controle. Você já consegue testar essa parte com o receptor fechado.
-5. Leia o QR do PC com a câmera ou leitor do Android e escolha abrir no ConneX. Se sua câmera só aceitar links de sites, digite o **IPv4** e a **chave de 32 caracteres** no app. Toque em **Conectar**. O app lembra os dados para a próxima sessão.
+5. Marque **Exibir chave e QR para parear** no receptor. Use um leitor de QR de sua confiança, pois a imagem contém a chave. Leia o QR do PC com a câmera ou leitor do Android e escolha abrir no ConneX. Se sua câmera só aceitar links de sites, digite o **IPv4** e a **chave de 32 caracteres** no app. Toque em **Conectar**. O app lembra os dados para a próxima sessão.
 6. Confira **Conectado · RTT … ms** no celular e os valores mudando no receptor. Em `joy.cpl → Propriedades → Testar`, confira novamente botões e eixos e depois abra o jogo. No emulador, selecione o dispositivo Xbox 360/XInput.
 7. Mantenha o ConneX em primeiro plano. A tela fica ligada durante o uso. Ao trocar de app ou bloquear o celular, a transmissão é encerrada. Ao voltar, toque em **Conectar** novamente.
 

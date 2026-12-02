@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -24,10 +26,11 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Montar APK de protótipo
         working-directory: android
-        run: bash gradlew --no-daemon assembleDebug
+        run: bash gradlew --no-daemon assemblePrototype
       - name: Verificar assinatura e preparar APK
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk ConneX-Android.apk
+          cp android/app/build/outputs/apk/prototype/app-prototype.apk ConneX-Android.apk
+          test "$(apkanalyzer manifest debuggable ConneX-Android.apk)" = false
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose ConneX-Android.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -40,6 +43,8 @@ jobs:
       VGAMEPAD_SKIP_VIGEMBUS_INSTALL: 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -100,4 +105,4 @@ jobs:
         working-directory: packages
         run: |
           sha256sum ConneX-Android.apk ConneX-Windows.exe > SHA256SUMS.txt
-          gh release create v0.1.0-prototipo ConneX-Android.apk ConneX-Windows.exe SHA256SUMS.txt --repo "$REPO" --target "$TARGET" --prerelease --title "ConneX 0.1.0 · Protótipo" --notes "Android 8+ e Windows x64. O README contém as instruções de instalação e diagnóstico."
+          gh release create v0.1.1-prototipo ConneX-Android.apk ConneX-Windows.exe SHA256SUMS.txt --repo "$REPO" --target "$TARGET" --prerelease --title "ConneX 0.1.1 · Protótipo" --notes "Android 8+ e Windows x64. O README contém as instruções de instalação e diagnóstico."

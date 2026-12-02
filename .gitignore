@@ -11,3 +11,8 @@ dist/
 *.spec
 *.zip
 *.class
+pairing.key*
+.env
+.env.*
+*.p12
+*.pem

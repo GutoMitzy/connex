@@ -32,6 +32,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         prefs = getSharedPreferences("pairing", MODE_PRIVATE);
         ScrollView scroll = new ScrollView(this);
         LinearLayout layout = new LinearLayout(this);

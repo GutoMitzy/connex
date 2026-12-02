@@ -1,5 +1,6 @@
 """Cliente sintético para o receptor real ou de diagnóstico."""
 import argparse
+import getpass
 import secrets
 import socket
 import time
@@ -10,9 +11,9 @@ from .settings import pairing_key
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--key", help="chave exibida no PC remoto")
+    parser.add_argument("--ask-key", action="store_true", help="solicitar a chave do PC remoto sem eco")
     args = parser.parse_args()
-    key = bytes.fromhex(args.key) if args.key else pairing_key()
+    key = bytes.fromhex(getpass.getpass("Chave do receptor: ").strip()) if args.ask_key else pairing_key()
     client = secrets.token_bytes(8)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.connect((args.host, PORT))

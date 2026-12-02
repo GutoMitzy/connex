@@ -29,7 +29,7 @@ def main():
     chooser.grid(sticky="ew", pady=5)
     key = pairing_key()
     ttk.Label(panel, text=f"Porta UDP {PORT} · Chave de pareamento").grid(sticky="w")
-    secret = tk.StringVar(value=key.hex())
+    secret = tk.StringVar()
     ttk.Entry(panel, textvariable=secret, state="readonly", width=38).grid(sticky="ew")
     qr = ttk.Label(panel)
     qr.grid(pady=6)
@@ -49,7 +49,18 @@ def main():
         qr.image = img.zoom(4)
         qr.configure(image=qr.image)
     chooser.bind("<<ComboboxSelected>>", show_qr)
-    show_qr()
+    pairing_visible = tk.BooleanVar(value=False)
+    def toggle_pairing():
+        if pairing_visible.get():
+            secret.set(key.hex())
+            show_qr()
+            qr.grid()
+        else:
+            secret.set("")
+            qr.grid_remove()
+    ttk.Checkbutton(panel, text="Exibir chave e QR para parear",
+                    variable=pairing_visible, command=toggle_pairing).grid(sticky="w")
+    toggle_pairing()
     ttk.Label(panel, textvariable=status, wraplength=340).grid(sticky="w")
     stats = ttk.Label(panel)
     stats.grid(sticky="w")
