@@ -1,0 +1,87 @@
+name: ConneX
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Instalar plataforma Android
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+      - name: Testar protocolo e interoperabilidade Java/Python
+        run: python3 -m unittest discover -s tests -v
+      - name: Montar APK de protótipo
+        working-directory: android
+        run: bash gradlew --no-daemon assembleDebug
+      - name: Verificar assinatura e preparar APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ConneX-Android.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose ConneX-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConneX-Android
+          path: ConneX-Android.apk
+
+  windows:
+    runs-on: windows-latest
+    env:
+      VGAMEPAD_SKIP_VIGEMBUS_INSTALL: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Testar receptor, socket e cliente Java
+        run: python -m unittest discover -s tests -v
+      - name: Instalar dependências
+        run: python -m pip install -r windows/requirements.txt pyinstaller==6.16.0
+      - name: Montar receptor portátil
+        shell: pwsh
+        run: |
+          $sitePackages = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
+          $dll = Join-Path $sitePackages 'vgamepad/win/vigem/client/x64/ViGEmClient.dll'
+          python -m PyInstaller --onefile --console --name ConneX-Windows --paths . --copy-metadata vgamepad --copy-metadata qrcode --add-binary "${dll};vgamepad/win/vigem/client/x64" windows/ConneX.py
+      - name: Conferir DLL, QR e interface do executável
+        run: .\dist\ConneX-Windows.exe --verificar-pacote
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConneX-Windows
+          path: dist/ConneX-Windows.exe
+
+  release:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[prototype]')
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publicar primeira prévia
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TARGET: ${{ github.sha }}
+        working-directory: packages
+        run: |
+          sha256sum ConneX-Android.apk ConneX-Windows.exe > SHA256SUMS.txt
+          gh release create v0.1.0-prototipo ConneX-Android.apk ConneX-Windows.exe SHA256SUMS.txt --repo "$REPO" --target "$TARGET" --prerelease --title "ConneX 0.1.0 · Protótipo" --notes "Android 8+ e Windows x64. O README contém as instruções de instalação e diagnóstico."

@@ -1,0 +1,32 @@
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from receiver.protocol import NEUTRAL
+from receiver.server import Bridge, serve
+
+ROOT = Path(__file__).resolve().parents[1]
+JAVA = ROOT / "android/app/src/main/java/dev/connex/pad"
+
+
+class AndroidInterop(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "JDK não encontrado")
+    def test_android_client_with_python_receiver(self):
+        states = []
+        with tempfile.TemporaryDirectory() as build, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sources = [JAVA / (name + ".java") for name in ("Wire", "Link", "Mapping")]
+            subprocess.run(["javac", "-encoding", "UTF-8", "-d", build, *sources, ROOT / "tests/AndroidPeer.java"], check=True, timeout=45)
+            sock.bind(("127.0.0.1", 0))
+            stop = threading.Event()
+            worker = threading.Thread(target=serve, args=(sock, Bridge(bytes(range(16)), states.append, lambda _: None), stop))
+            worker.start()
+            try:
+                subprocess.run(["java","-cp",build,"dev.connex.pad.AndroidPeer",str(sock.getsockname()[1])], check=True, timeout=10)
+            finally:
+                stop.set()
+                worker.join(2)
+            self.assertEqual(states, [(0x1011,-32768,32767,-123,456,255,0), NEUTRAL])
