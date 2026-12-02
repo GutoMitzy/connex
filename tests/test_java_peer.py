@@ -6,11 +6,24 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from receiver.protocol import NEUTRAL
+from receiver.protocol import NEUTRAL, INPUT, decode
 from receiver.server import Bridge, serve
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "android/app/src/main/java/dev/connex/pad"
+
+
+class LossyBridge(Bridge):
+    def receive(self, data, peer, now):
+        frame = decode(data, self.key)
+        if frame and frame.kind == INPUT and frame.sequence == 3 and not getattr(self, "lost", False):
+            self.lost = True
+            return None
+        reply = super().receive(data, peer, now)
+        if frame and frame.kind == INPUT and frame.sequence == 7 and not getattr(self, "lost_ack", False):
+            self.lost_ack = True
+            return None
+        return reply
 
 
 class AndroidInterop(unittest.TestCase):
@@ -22,11 +35,11 @@ class AndroidInterop(unittest.TestCase):
             subprocess.run(["javac", "-encoding", "UTF-8", "-d", build, *sources, ROOT / "tests/AndroidPeer.java"], check=True, timeout=45)
             sock.bind(("127.0.0.1", 0))
             stop = threading.Event()
-            worker = threading.Thread(target=serve, args=(sock, Bridge(bytes(range(16)), states.append, lambda _: None), stop))
+            worker = threading.Thread(target=serve, args=(sock, LossyBridge(bytes(range(16)), states.append, lambda _: None), stop))
             worker.start()
             try:
                 subprocess.run(["java","-cp",build,"dev.connex.pad.AndroidPeer",str(sock.getsockname()[1])], check=True, timeout=10)
             finally:
                 stop.set()
                 worker.join(2)
-            self.assertEqual(states, [(0x1011,-32768,32767,-123,456,255,0), NEUTRAL])
+            self.assertEqual(states, [(0x1011,-32768,32767,-123,456,255,0), NEUTRAL] * 50)

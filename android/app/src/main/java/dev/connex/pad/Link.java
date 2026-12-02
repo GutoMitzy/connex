@@ -36,7 +36,11 @@ final class Link extends Thread {
         latest = state.clone();
         int[] tail = pending.peekLast();
         if (tail != null && tail[0] == state[0] && tail[5] == state[5] && tail[6] == state[6]) pending.removeLast();
-        if (pending.size() >= 64) pending.clear();
+        if (pending.size() >= 4096) {
+            status = "Fila de entrada cheia. Reconecte para iniciar outra sessão.";
+            finish();
+            return;
+        }
         pending.add(latest);
         wake();
     }
