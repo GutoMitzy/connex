@@ -1,7 +1,8 @@
 name: ConneX
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: [VERSION]
   workflow_dispatch:
 
 permissions:
@@ -86,12 +87,15 @@ jobs:
           path: dist/ConneX-Windows.exe
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     needs: [android, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: packages
@@ -103,5 +107,7 @@ jobs:
           TARGET: ${{ github.sha }}
         working-directory: packages
         run: |
+          version=$(cat ../VERSION)
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-prototipo$ ]]
           sha256sum ConneX-Android.apk ConneX-Windows.exe > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" ConneX-Android.apk ConneX-Windows.exe SHA256SUMS.txt --repo "$REPO" --target "$TARGET" --prerelease --title "ConneX $GITHUB_REF_NAME" --notes "Android 8+ e Windows x64. O README contém as instruções de instalação e diagnóstico."
+          gh release create "$version" ConneX-Android.apk ConneX-Windows.exe SHA256SUMS.txt --repo "$REPO" --target "$TARGET" --prerelease --title "ConneX $version" --notes "Android 8+ e Windows x64. O README contém as instruções de instalação e diagnóstico."
