@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.gradle/
+build/
+local.properties
+.idea/
+dist/
+*.jks
+*.keystore
+*.spec
+*.zip
+*.class
