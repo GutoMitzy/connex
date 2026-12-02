@@ -107,7 +107,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
     }
 
     private static boolean localDestination(String ip) {
-        String[] octets = ip.split("\\\\.");
+        String[] octets = ip.split("[.]");
         int first = Integer.parseInt(octets[0]), second = Integer.parseInt(octets[1]);
         return first == 10 || (first == 192 && second == 168)
                 || (first == 172 && second >= 16 && second <= 31)
