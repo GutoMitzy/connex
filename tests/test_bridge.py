@@ -58,12 +58,23 @@ class BridgeTests(unittest.TestCase):
     def test_duplicate_hello_keeps_session_and_sequence(self):
         self.bridge.receive(self.packet(1), PEER, .01)
         self.assertEqual(decode(self.bridge.receive(self.hello, PEER, .1), KEY), self.grant)
-        self.assertIsNone(self.bridge.receive(self.packet(1), PEER, .12))
+        self.assertEqual(decode(self.bridge.receive(self.packet(1), PEER, .12), KEY).kind, ACK)
 
     def test_timeout_on_junk_traffic(self):
         self.bridge.receive(self.packet(1), PEER, .01)
         self.bridge.receive(b"truncated", PEER, .3)
         self.assertEqual(self.states, [PRESSED, NEUTRAL])
+
+    def test_retry_after_lost_ack_applies_each_edge_once(self):
+        for seq in range(1, 101):
+            value = PRESSED if seq % 2 else NEUTRAL
+            packet = self.packet(seq, value)
+            now = seq * .005
+            self.bridge.receive(packet, PEER, now)
+            reply = self.bridge.receive(packet, PEER, now + .001)
+            self.assertIsNotNone(reply)
+            self.assertEqual(decode(reply, KEY).sequence, seq)
+        self.assertEqual(self.states, [PRESSED, NEUTRAL] * 50)
 
     def test_device_reports(self):
         dev = Mock()

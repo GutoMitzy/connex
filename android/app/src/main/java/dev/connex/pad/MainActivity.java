@@ -20,6 +20,8 @@ import java.util.Locale;
 public final class MainActivity extends Activity implements InputManager.InputDeviceListener {
     private final Handler ui = new Handler();
     private final int[] state = new int[7];
+    private long transitions;
+    private int previousButtons;
     private int deviceId = -1, keys, hat, analogLt, analogRt;
     private boolean digitalLt, digitalRt;
     private String deviceName = "Pressione um botão do Pro Controller.";
@@ -136,7 +138,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             int[] bits = {4096,8192,16384,32768,256,512,16,32,64,128,1,2,4,8};
             String[] names = {"A","B","X","Y","LB","RB","Start","Back","L3","R3","↑","↓","←","→"};
             for (int i=0; i<bits.length; i++) if ((state[0]&bits[i]) != 0) buttons.append(names[i]).append(' ');
-            diagnostic.setText(String.format(Locale.getDefault(), "%s\nBotões Xbox: %s\nE (%d, %d)   D (%d, %d)\nLT %d   RT %d",
+            diagnostic.setText("Transições de botões: " + transitions + "\n" + String.format(Locale.getDefault(), "%s\nBotões Xbox: %s\nE (%d, %d)   D (%d, %d)\nLT %d   RT %d",
                     deviceName, buttons.length() == 0 ? "—" : buttons.toString(), state[1],state[2],state[3],state[4],state[5],state[6]));
             ui.postDelayed(this, 125);
         }
@@ -181,6 +183,8 @@ public final class MainActivity extends Activity implements InputManager.InputDe
     }
     private void publish() {
         state[0] = keys | hat;
+        transitions += Integer.bitCount(previousButtons ^ state[0]);
+        previousButtons = state[0];
         state[5] = digitalLt ? 255 : analogLt;
         state[6] = digitalRt ? 255 : analogRt;
         if (link != null) link.publish(state);

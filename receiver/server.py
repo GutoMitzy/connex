@@ -45,7 +45,11 @@ class Bridge:
                 return Frame(GRANT, self.client, self.session).encode(self.key)
             return
         if (frame.kind != INPUT or peer != self.owner or frame.client != self.client
-                or frame.session != self.session or frame.sequence <= self.sequence):
+                or frame.session != self.session or frame.sequence < self.sequence):
+            return
+        if frame.sequence == self.sequence:
+            if self.received and frame.state == self.state:
+                return Frame(ACK, self.client, self.session, self.sequence).encode(self.key)
             return
         self.change(frame.state)
         if not self.received:

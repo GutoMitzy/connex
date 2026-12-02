@@ -47,11 +47,9 @@ final class Link extends Thread {
         if (current != null) current.wakeup();
     }
 
-    private synchronized int[][] batch(boolean heartbeat) {
-        if (pending.isEmpty()) return heartbeat ? new int[][]{latest} : new int[0][];
-        int[][] result = pending.toArray(new int[pending.size()][]);
-        pending.clear();
-        return result;
+    private synchronized int[] next(boolean heartbeat) {
+        if (!pending.isEmpty()) return pending.removeFirst();
+        return heartbeat ? latest : null;
     }
 
     private synchronized void keepLatest() { pending.clear(); pending.add(latest); }
@@ -66,6 +64,7 @@ final class Link extends Thread {
             Wire wire = new Wire(key);
             long client = new SecureRandom().nextLong();
             long session = 0, seq = 0, lastReply = 0, lastSend = -1000, lastDisplay = -1000;
+            byte[] awaiting = null;
             long[] times = new long[256];
             ByteBuffer incoming = ByteBuffer.allocate(1024);
             while (running) {
@@ -79,14 +78,21 @@ final class Link extends Thread {
                         socket.write(ByteBuffer.wrap(wire.encode(Wire.HELLO, client, 0, 0, Wire.NEUTRAL)));
                         lastSend = now;
                     } else if (session != 0) {
-                        for (int[] state : batch(now-lastSend >= 45)) {
-                            seq++;
-                            times[(int)(seq & 255)] = System.nanoTime();
-                            socket.write(ByteBuffer.wrap(wire.encode(Wire.INPUT, client, session, seq, state)));
+                        if (awaiting == null) {
+                            int[] state = next(now-lastSend >= 45);
+                            if (state != null) {
+                                seq++;
+                                times[(int)(seq & 255)] = System.nanoTime();
+                                awaiting = wire.encode(Wire.INPUT, client, session, seq, state);
+                                socket.write(ByteBuffer.wrap(awaiting));
+                                lastSend = now;
+                            }
+                        } else if (now-lastSend >= 12) {
+                            socket.write(ByteBuffer.wrap(awaiting));
                             lastSend = now;
                         }
                     }
-                    poll.select(45);
+                    poll.select(awaiting == null ? 45 : 12);
                     poll.selectedKeys().clear();
                     incoming.clear();
                     for (int n = 0; n < 64 && socket.read(incoming) > 0; n++) {
@@ -98,11 +104,13 @@ final class Link extends Thread {
                         if (kind == Wire.GRANT && session == 0 && id != 0) {
                             session = id;
                             seq = 0;
+                            awaiting = null;
                             lastReply = ms();
                             keepLatest();
                         } else if (kind == Wire.ACK && session != 0 && id == session) {
                             long confirmed = reply.getLong(21);
-                            if (confirmed <= 0 || confirmed > seq || seq-confirmed >= times.length) continue;
+                            if (confirmed != seq || awaiting == null) continue;
+                            awaiting = null;
                             lastReply = ms();
                             if (lastReply-lastDisplay >= 200) {
                                 double rtt = (System.nanoTime()-times[(int)(confirmed & 255)])/1e6;
