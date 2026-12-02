@@ -5,7 +5,8 @@ __pycache__/
 build/
 local.properties
 .idea/
-dist/
+/dist/*
+!/dist/branding/
 *.jks
 *.keystore
 *.spec

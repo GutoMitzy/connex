@@ -61,7 +61,7 @@ jobs:
         run: |
           $sitePackages = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
           $dll = Join-Path $sitePackages 'vgamepad/win/vigem/client/x64/ViGEmClient.dll'
-          python -m PyInstaller --onefile --console --name ConneX-Windows --paths . --copy-metadata vgamepad --copy-metadata qrcode --add-binary "${dll};vgamepad/win/vigem/client/x64" windows/ConneX.py
+          python -m PyInstaller --icon dist/branding/connex.ico --onefile --console --name ConneX-Windows --paths . --copy-metadata vgamepad --copy-metadata qrcode --add-binary "${dll};vgamepad/win/vigem/client/x64" windows/ConneX.py
       - name: Conferir DLL, QR e interface do executável
         run: .\dist\ConneX-Windows.exe --verificar-pacote
       - name: Testar os executáveis de diagnóstico e simulação juntos
