@@ -1,8 +1,16 @@
+<p align="center"><img src="dist/branding/connex.png" width="520" alt="ConneX"></p>
+
 # ConneX
 
 Use no PC um controle Bluetooth que o Android reconheça como gamepad ou joystick. Os botões e eixos disponíveis dependem do modelo e do mapeamento que o Android fornece. O Android recebe os botões e analógicos e os envia por UDP ao receptor Windows na mesma rede. O jogo enxerga um controle Xbox 360 virtual.
 
 **[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases/tag/v0.1.1-prototipo)**
+
+## Como a transmissão funciona
+
+O app Android usa Java e as APIs nativas `KeyEvent`, `MotionEvent` e `InputDevice`. A thread de rede envia imediatamente as mudanças e agrupa movimentos analógicos que ainda estejam na fila. Em repouso, o cliente repete o estado aproximadamente a cada 45 ms. Pacotes de 57 bytes incluem sessão, sequência, todos os botões e eixos e uma etiqueta HMAC-SHA-256 de 16 bytes. O identificador de sessão muda ao reconectar. Pacotes atrasados, inválidos ou de outro remetente são descartados.
+
+O receptor aplica cada novo estado com `vgamepad`. Após 250 ms sem estado válido, ele neutraliza a saída na próxima verificação (intervalo de espera do socket de até 25 ms, sujeito ao agendamento do sistema). O heartbeat corrige o estado após uma perda isolada. O cliente mantém um estado em trânsito até receber confirmação e retransmite após perda. Uma interrupção prolongada reinicia a sessão pelo estado atual. A confirmação serve para indicar conectividade e medir RTT. O protótipo não promete uma latência fixa.
 
 ## Instalar no Windows
 
@@ -24,26 +32,11 @@ Use no PC um controle Bluetooth que o Android reconheça como gamepad ou joystic
 
 ## Compilar ou executar pelo código-fonte
 
-- **Android Studio:** abra a pasta `android`, use o JDK 17 e instale a plataforma Android SDK 35 e Build Tools 34.0.0. Aguarde a sincronização. Conecte o telefone com depuração USB, autorize o PC e clique em **Run**. Para gerar o APK pelo PowerShell, entre em `android` e rode `.\gradlew.bat assembleDebug`. O resultado fica em `app\build\outputs\apk\debug\app-debug.apk`. Com o SDK Platform Tools, `adb install -r app\build\outputs\apk\debug\app-debug.apk` instala no aparelho autorizado.
-- **Windows:** instale Python **3.11 x64** com Tcl/Tk e Python Launcher. Execute `windows\Instalar.cmd` uma vez e `windows\Iniciar.cmd` para jogar. O instalador cria uma venv dentro do projeto. O ViGEmBus é instalado separadamente. Para testar a interface sem criar um Xbox virtual, use `windows\Iniciar.cmd --diagnostico`.
-- **Binários do CI:** a automação compila o APK, verifica sua assinatura, empacota o EXE e verifica que carrega a DLL do ViGEmClient, o módulo de QR e o Tk. Cada execução bem-sucedida disponibiliza os dois pacotes na seção **Artifacts**. Os binários da prévia publicada estão no link no topo.
+1. Abra `android/` no Android Studio com JDK 17 e SDK 35.
+2. Conecte o celular por USB e clique em **Run**.
+3. No PC, instale Python 3.11 x64 e execute `windows\Instalar.cmd`.
+4. Abra `windows\Iniciar.cmd`. Para a saída Xbox, instale o ViGEmBus conforme as instruções acima.
 
-## Rede e diagnóstico
+## Relatar um problema
 
-| Sintoma | O que conferir |
-| --- | --- |
-| Android sem nome do controle ou eixos | Confira o pareamento no Bluetooth, mantenha o app visível e pressione um botão. Teste primeiro os valores na tela do celular. Alguns controles compatíveis usam outro layout. |
-| App procurando o receptor | Confira IP, chave, IPv4 correto no QR, firewall do receptor e porta **UDP 28761**. Redes de convidados, VPN e isolamento entre clientes podem impedir a conexão mesmo no mesmo roteador. |
-| Receptor recebe, mas o jogo não responde | Confira se ele está no modo Xbox, valide em `joy.cpl`, selecione XInput no jogo e teste abrindo o jogo depois do receptor. |
-| Botão inferior aciona a letra inesperada | Observe o nome Xbox no app, alterne a troca de pares e solte e pressione de novo. |
-| Atraso ou travadas | Comece com PC por Ethernet e celular em Wi-Fi 5 GHz com bom sinal. Observe RTT e lacunas de sequência. Teste com a rede ociosa e depois sob carga. |
-| Porta em uso | Feche outra instância do receptor ou o processo que ocupa a UDP 28761. |
-| Precisa renovar a chave | Feche o receptor, renomeie `%LOCALAPPDATA%\ConneX\pairing.key`, reabra e pareie de novo. A chave e o QR dão acesso aos inputs na rede local. |
-
-## Como a transmissão funciona
-
-O app Android usa Java e as APIs nativas `KeyEvent`, `MotionEvent` e `InputDevice`. A thread de rede envia imediatamente as mudanças e agrupa movimentos analógicos que ainda estejam na fila. Em repouso, o cliente repete o estado aproximadamente a cada 45 ms. Pacotes de 57 bytes incluem sessão, sequência, todos os botões e eixos e uma etiqueta HMAC-SHA-256 de 16 bytes. O identificador de sessão muda ao reconectar. Pacotes atrasados, inválidos ou de outro remetente são descartados.
-
-O receptor aplica cada novo estado com `vgamepad`. Após 250 ms sem estado válido, ele neutraliza a saída na próxima verificação (intervalo de espera do socket de até 25 ms, sujeito ao agendamento do sistema). O heartbeat corrige o estado após uma perda isolada. Um toque cujo pressionamento inteiro se perca na rede ainda pode passar despercebido. A confirmação serve para indicar conectividade e medir RTT. O protótipo não promete uma latência fixa.
-
-**Estrutura:** `android/` contém o app e o Gradle Wrapper, `receiver/` contém o receptor e o simulador, `windows/` contém o lançador e a instalação local, e `tests/` contém os testes de protocolo e interoperabilidade.
+[Abra um relato no GitHub](https://github.com/GutoMitzy/connex/issues/new?template=problema.yml). Informe em qual etapa o sinal para: diagnóstico no celular, confirmação UDP no PC ou controle virtual no jogo. Mantenha a porta UDP restrita à rede privada. Se já compartilhou o QR, feche o receptor, renomeie `%LOCALAPPDATA%\ConneX\pairing.key` e pareie novamente.

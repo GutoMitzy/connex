@@ -1,0 +1,20 @@
+name: Relatar problema
+description: Informe como reproduzir uma falha no ConneX.
+title: "[Falha] "
+body:
+  - type: markdown
+    attributes:
+      value: "O relato é público. Omita a chave, o QR e endereços pessoais."
+  - type: textarea
+    id: ambiente
+    attributes:
+      label: Versão do ConneX, Android, Windows e modelo do controle
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos, resultado esperado e resultado observado
+      description: Indique o que aparece no celular, no receptor e em joy.cpl.
+    validations:
+      required: true
