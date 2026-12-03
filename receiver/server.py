@@ -1,4 +1,5 @@
 import secrets
+import select
 import socket
 import time
 
@@ -18,6 +19,7 @@ class Bridge:
         self.last_seen = 0.
         self.state = NEUTRAL
         self.received = self.missing = 0
+        self.datagrams = self.rejected = 0
 
     def change(self, state):
         if self.state != state:
@@ -32,8 +34,10 @@ class Bridge:
 
     def receive(self, data, peer, now):
         self.expire(now)
+        self.datagrams += 1
         frame = decode(data, self.key)
         if frame is None:
+            self.rejected += 1
             return
         if frame.kind == HELLO and frame.session == ZERO and frame.sequence == 0:
             if self.owner is None:
@@ -41,6 +45,7 @@ class Bridge:
                 self.session = secrets.token_bytes(8)
                 self.sequence = self.received = self.missing = 0
                 self.last_seen = now
+                self.log(f"Celular {peer[0]} encontrado. Aguardando as entradas do controle.")
             if peer == self.owner and frame.client == self.client:
                 return Frame(GRANT, self.client, self.session).encode(self.key)
             return
@@ -60,20 +65,26 @@ class Bridge:
         return Frame(ACK, self.client, self.session, self.sequence).encode(self.key)
 
 
-def serve(sock, bridge, stop):
-    sock.settimeout(.025)
+def serve(socks, bridge, stop):
+    """Atende um ou mais sockets UDP; cada resposta sai pelo socket que recebeu."""
+    socks = list(socks) if isinstance(socks, (list, tuple)) else [socks]
     try:
         while not stop.is_set():
-            try:
-                data, peer = sock.recvfrom(1024)
-            except (socket.timeout, ConnectionResetError):
+            ready = select.select(socks, [], [], .025)[0]
+            if not ready:
                 bridge.expire(time.monotonic())
                 continue
-            reply = bridge.receive(data, peer, time.monotonic())
-            if reply:
+            for sock in ready:
                 try:
-                    sock.sendto(reply, peer)
-                except ConnectionResetError:
-                    pass
+                    data, peer = sock.recvfrom(1024)
+                except (socket.timeout, BlockingIOError, ConnectionResetError):
+                    bridge.expire(time.monotonic())
+                    continue
+                reply = bridge.receive(data, peer, time.monotonic())
+                if reply:
+                    try:
+                        sock.sendto(reply, peer)
+                    except ConnectionResetError:
+                        pass
     finally:
         bridge.change(NEUTRAL)

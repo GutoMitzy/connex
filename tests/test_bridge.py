@@ -107,3 +107,35 @@ class BridgeTests(unittest.TestCase):
                 thread.join(2)
             self.assertFalse(thread.is_alive())
             self.assertEqual(states, [PRESSED, NEUTRAL, PRESSED, NEUTRAL])
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_counters_and_pairing_log(self):
+        logs = []
+        bridge = Bridge(KEY, lambda _: None, logs.append)
+        self.assertIsNone(bridge.receive(b"lixo", PEER, 0))
+        wrong = Frame(HELLO, CLIENT).encode(bytes(16))
+        self.assertIsNone(bridge.receive(wrong, PEER, .01))
+        self.assertEqual((bridge.datagrams, bridge.rejected), (2, 2))
+        self.assertIsNotNone(bridge.receive(Frame(HELLO, CLIENT).encode(KEY), PEER, .02))
+        self.assertEqual((bridge.datagrams, bridge.rejected), (3, 2))
+        self.assertTrue(any("127.0.0.1" in line for line in logs))
+
+    def test_serve_replies_from_the_socket_that_received(self):
+        states, stop = [], threading.Event()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as a, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as b:
+            a.bind(("127.0.0.1", 0))
+            b.bind(("127.0.0.1", 0))
+            worker = threading.Thread(target=serve, args=([a, b], Bridge(KEY, states.append, lambda _: None), stop))
+            worker.start()
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+                    client.settimeout(1)
+                    for target in (a, b):
+                        client.sendto(Frame(HELLO, CLIENT).encode(KEY), target.getsockname())
+                        data, origin = client.recvfrom(256)
+                        self.assertEqual(origin, target.getsockname())
+                        self.assertEqual(decode(data, KEY).kind, GRANT)
+            finally:
+                stop.set()
+                worker.join(2)
