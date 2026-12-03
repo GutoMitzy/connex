@@ -1,16 +1,15 @@
 package dev.connex.pad;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
-import com.google.zxing.integration.android.IntentIntegrator;
-import com.google.zxing.integration.android.IntentResult;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.barcode.common.Barcode;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -114,45 +113,20 @@ public final class MainActivity extends Activity implements InputManager.InputDe
                 + trace.substring(0, Math.min(trace.length(), 400)));
     }
 
-    private static final int CAMERA_REQUEST = 51;
-
     private void startScan() {
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMERA_REQUEST);
-            return;
-        }
-        try {
-            new IntentIntegrator(this)
-                    .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                    .setPrompt("Aponte para o QR do receptor ConneX")
-                    .setBeepEnabled(false)
-                    .initiateScan();
-        } catch (RuntimeException e) {
-            network.setText("Não foi possível abrir a câmera (" + e.getClass().getSimpleName() + "). Digite o IP e a chave.");
-        }
-    }
-
-    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(code, permissions, results);
-        if (code != CAMERA_REQUEST) return;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startScan();
-        else network.setText("Permissão da câmera negada. Digite o IP e a chave manualmente.");
-    }
-
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
-        if (result == null) return;
-        String content = result.getContents();
-        if (content == null) {
-            network.setText("Leitura encerrada. Você também pode digitar os dados.");
-            return;
-        }
-        network.setText("QR inválido. Leia o código exibido pelo receptor ConneX.");
-        if (content.length() <= 512) {
-            try { acceptPair(new Intent(Intent.ACTION_VIEW, Uri.parse(content))); }
-            catch (RuntimeException e) { network.setText("QR inválido. Leia o código exibido pelo receptor ConneX."); }
-        }
+        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE).build();
+        GmsBarcodeScanning.getClient(this, options).startScan()
+                .addOnSuccessListener(code -> {
+                    String value = code.getRawValue();
+                    network.setText("QR inválido. Leia o código do receptor.");
+                    if (value != null && value.length() <= 512) {
+                        acceptPair(new Intent(Intent.ACTION_VIEW, Uri.parse(value)));
+                    }
+                })
+                .addOnCanceledListener(() -> network.setText("Leitura cancelada."))
+                .addOnFailureListener(error -> network.setText(
+                        "Leitor indisponível. Confira o Google Play Services ou use a câmera externa."));
     }
 
     private TextView label(LinearLayout layout, String text) {
