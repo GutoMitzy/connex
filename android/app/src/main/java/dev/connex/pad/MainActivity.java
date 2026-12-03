@@ -49,7 +49,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         Button scan = new Button(this);
         scan.setText("Ler QR Code");
         scan.setOnClickListener(v -> new IntentIntegrator(this)
-                .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE_TYPES)
+                .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
                 .setPrompt("Aponte para o QR do receptor ConneX")
                 .setBeepEnabled(false)
                 .initiateScan());
