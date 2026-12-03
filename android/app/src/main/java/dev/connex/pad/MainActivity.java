@@ -1,6 +1,8 @@
 package dev.connex.pad;
 
 import android.app.Activity;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -20,8 +22,6 @@ import java.util.Locale;
 public final class MainActivity extends Activity implements InputManager.InputDeviceListener {
     private final Handler ui = new Handler();
     private final int[] state = new int[7];
-    private long transitions;
-    private int previousButtons;
     private int deviceId = -1, keys, hat, analogLt, analogRt;
     private boolean digitalLt, digitalRt;
     private String deviceName = "Pressione um botão do Pro Controller.";
@@ -45,7 +45,15 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         setContentView(scroll);
         TextView title = label(layout, "ConneX");
         title.setTextSize(30);
-        label(layout, "Pareie o controle no Bluetooth do Android. Use a câmera do celular para abrir o QR do receptor ou preencha os campos.");
+        label(layout, "Pareie o controle no Bluetooth do Android. Leia o QR do receptor ou preencha os campos.");
+        Button scan = new Button(this);
+        scan.setText("Ler QR Code");
+        scan.setOnClickListener(v -> new IntentIntegrator(this)
+                .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE_TYPES)
+                .setPrompt("Aponte para o QR do receptor ConneX")
+                .setBeepEnabled(false)
+                .initiateScan());
+        layout.addView(scan);
         host = field(layout, "IPv4 do computador", prefs.getString("host", ""));
         secret = field(layout, "Chave do receptor", prefs.getString("key", ""));
         secret.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -67,6 +75,19 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         layout.setFocusableInTouchMode(true);
         layout.requestFocus();
         acceptPair(getIntent());
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
+        if (result == null) return;
+        String content = result.getContents();
+        if (content == null) {
+            network.setText("Leitura encerrada. Você também pode digitar os dados.");
+            return;
+        }
+        network.setText("QR inválido. Leia o código exibido pelo receptor ConneX.");
+        if (content.length() <= 512) acceptPair(new Intent(Intent.ACTION_VIEW, Uri.parse(content)));
     }
 
     private TextView label(LinearLayout layout, String text) {
@@ -146,7 +167,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             int[] bits = {4096,8192,16384,32768,256,512,16,32,64,128,1,2,4,8};
             String[] names = {"A","B","X","Y","LB","RB","Start","Back","L3","R3","↑","↓","←","→"};
             for (int i=0; i<bits.length; i++) if ((state[0]&bits[i]) != 0) buttons.append(names[i]).append(' ');
-            diagnostic.setText("Transições de botões: " + transitions + "\n" + String.format(Locale.getDefault(), "%s\nBotões Xbox: %s\nE (%d, %d)   D (%d, %d)\nLT %d   RT %d",
+            diagnostic.setText(String.format(Locale.getDefault(), "%s\nBotões Xbox: %s\nE (%d, %d)   D (%d, %d)\nLT %d   RT %d",
                     deviceName, buttons.length() == 0 ? "—" : buttons.toString(), state[1],state[2],state[3],state[4],state[5],state[6]));
             ui.postDelayed(this, 125);
         }
@@ -191,8 +212,6 @@ public final class MainActivity extends Activity implements InputManager.InputDe
     }
     private void publish() {
         state[0] = keys | hat;
-        transitions += Integer.bitCount(previousButtons ^ state[0]);
-        previousButtons = state[0];
         state[5] = digitalLt ? 255 : analogLt;
         state[6] = digitalRt ? 255 : analogRt;
         if (link != null) link.publish(state);
