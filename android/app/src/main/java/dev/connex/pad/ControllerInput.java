@@ -37,6 +37,8 @@ final class ControllerInput {
         if (deviceId == -1) {
             deviceId = device.getId();
             descriptor = device.getDescriptor();
+            ControllerMotion.selectedId = deviceId;
+            ControllerMotion.selectedDescriptor = descriptor;
         }
         return deviceId == device.getId();
     }

@@ -14,6 +14,7 @@ public class AndroidPeer {
             long start = System.nanoTime();
             while (!link.status.startsWith("Conectado") && System.nanoTime()-start < 5_000_000_000L) Thread.sleep(10);
             if (!link.status.startsWith("Conectado")) throw new AssertionError(link.status);
+            link.motion(1234567L, new float[]{0, 0, 9.80665f, 1, 2, 3});
             for (int i=0; i<50; i++) {
                 link.publish(new int[]{0x1011,-32768,32767,-123,456,255,0});
                 link.publish(Wire.NEUTRAL);

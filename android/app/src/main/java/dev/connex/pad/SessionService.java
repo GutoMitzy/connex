@@ -20,6 +20,7 @@ public final class SessionService extends Service {
     private Notification.Builder notice;
     private String lastText;
     private Link owned;
+    private final ControllerMotion motion = new ControllerMotion();
     private final Handler handler = new Handler();
 
     static void start(Context context, Link next) {
@@ -68,7 +69,8 @@ public final class SessionService extends Service {
         @Override public void run() {
             if (owned == null || owned != link) return;
             if (owned.isAlive()) {
-                String text = captureStatus();
+                motion.refresh();
+                String text = captureStatus() + " Movimento: " + motion.status + ".";
                 if (!text.equals(lastText)) {
                     lastText = text;
                     getSystemService(NotificationManager.class).notify(1, notice.setContentText(text).build());
@@ -100,6 +102,7 @@ public final class SessionService extends Service {
             link = null;
             GamepadAccess.sync();
         }
+        motion.close();
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }

@@ -56,4 +56,5 @@ class AndroidInterop(unittest.TestCase):
             finally:
                 stop.set()
                 worker.join(2)
+            self.assertEqual(bridge.motion_time, 1234567)
             self.assertEqual(states, [(0x1011,-32768,32767,-123,456,255,0), NEUTRAL] * 50)
