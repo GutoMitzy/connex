@@ -88,6 +88,7 @@ def allow_firewall(port):
     if not isinstance(port, int) or not 1 <= port <= 65535:
         raise ValueError("Porta UDP inválida")
     powershell = str(Path(os.environ["SystemRoot"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
+    exe = str(Path(sys.executable).resolve()).replace("'", "''")
     script = f"""
 $ErrorActionPreference = 'Stop'
 try {{
@@ -99,6 +100,19 @@ try {{
     }}
     $rule = Get-NetFirewallRule -Name '{RULE}' -PolicyStore ActiveStore
     if ($rule.Enabled -ne 'True' -or $rule.Action -ne 'Allow') {{ exit 2 }}
+    $exe = '{exe}'
+    if ([IO.Path]::GetFileName($exe) -ieq 'ConneX-Windows.exe') {{
+        $blocks = Get-NetFirewallRule -PolicyStore PersistentStore -DisplayName 'ConneX-Windows.exe' -ErrorAction SilentlyContinue
+        foreach ($block in $blocks) {{
+            if ($block.Enabled -ne 'True' -or $block.Direction -ne 'Inbound' -or $block.Action -ne 'Block') {{ continue }}
+            $app = $block | Get-NetFirewallApplicationFilter
+            $filter = $block | Get-NetFirewallPortFilter
+            if ([Environment]::ExpandEnvironmentVariables($app.Program) -ieq $exe -and
+                $filter.Protocol -in @('UDP','17') -and $filter.LocalPort -in @('Any','{port}')) {{
+                Disable-NetFirewallRule -PolicyStore PersistentStore -Name $block.Name
+            }}
+        }}
+    }}
     exit 0
 }} catch {{ exit 1 }}
 """

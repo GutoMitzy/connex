@@ -4,7 +4,7 @@
 
 Use no PC um controle Bluetooth que o Android reconheça como gamepad ou joystick. Os botões e eixos disponíveis dependem do modelo e do mapeamento que o Android fornece. O Android recebe os botões e analógicos e os envia por UDP ao receptor Windows na mesma rede. O jogo enxerga um controle Xbox 360 virtual.
 
-**[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases/tag/v0.2.1-prototipo)**
+**[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases/tag/v0.2.4-prototipo)**
 
 ## Como a transmissão funciona
 
@@ -54,3 +54,4 @@ O botão físico de bloqueio e a troca de aplicativo podem tirar o foco do Conne
 ## Relatar um problema
 
 [Abra um relato no GitHub](https://github.com/GutoMitzy/connex/issues/new?template=problema.yml). Informe em qual etapa o sinal para: diagnóstico no celular, confirmação UDP no PC ou controle virtual no jogo. Mantenha a porta UDP restrita à rede privada. Se já compartilhou o QR, feche o receptor, renomeie `%LOCALAPPDATA%\ConneX\pairing.key` e pareie novamente.
+O botão de firewall também desativa bloqueios locais de entrada UDP associados ao caminho exato de `ConneX-Windows.exe` que abrangem a porta do receptor. O Windows pede confirmação pelo UAC.
