@@ -16,7 +16,7 @@ O receptor aplica cada novo estado com `vgamepad`. Após 250 ms sem estado váli
 
 1. Use Windows 10 ou 11 **x64**. Baixe `ConneX-Windows.exe` e guarde em uma pasta. O executável já inclui Python e as bibliotecas.
 2. Se o seu PC já usa ViGEmBus (por exemplo, com outro programa de controles virtuais), experimente abrir o receptor primeiro. Se a criação do Xbox virtual falhar, instale o **ViGEmBus Setup 1.22.0** pelo [repositório oficial do driver](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0). Aceite a elevação do instalador e reinicie se ele pedir. O projeto do driver foi arquivado.
-3. Abra `ConneX-Windows.exe`. A janela deve mostrar **Xbox 360 virtual · aguardando o celular**. O terminal pertence ao receptor e pode ficar minimizado.
+3. Abra `ConneX-Windows.exe`. A janela deve mostrar **Xbox 360 virtual · aguardando o celular**. A versão em desenvolvimento abre apenas a janela do receptor.
 4. Se o Windows perguntar sobre acesso à rede, permita o receptor na **rede privada** em que vai jogar. Selecione o IPv4 da interface conectada ao roteador. Em caso de dúvida, rode `ipconfig` e procure o IPv4 do Wi-Fi ou da Ethernet que tem gateway padrão.
 5. Deixe o receptor aberto. Abra `joy.cpl` com **Win + R**. O controle Xbox deve aparecer mesmo antes de conectar o celular.
 
@@ -26,7 +26,7 @@ O receptor aplica cada novo estado com `vgamepad`. Após 250 ms sem estado váli
 2. Coloque o celular no Wi-Fi da mesma rede do PC. O PC também pode usar Ethernet. A comunicação do jogo é local.
 3. Coloque o controle Bluetooth em modo de pareamento conforme as instruções do fabricante. No Android, abra **Configurações → Bluetooth → Parear novo dispositivo** e selecione o controle.
 4. Abra o **ConneX** e pressione um botão. A seção de diagnóstico deve exibir o nome do dispositivo. Teste os botões, o direcional, os analógicos e os gatilhos disponíveis no seu controle. Você já consegue testar essa parte com o receptor fechado.
-5. Marque **Exibir chave e QR para parear** no receptor. Use um leitor de QR de sua confiança, pois a imagem contém a chave. Leia o QR do PC com a câmera ou leitor do Android e escolha abrir no ConneX. Se sua câmera só aceitar links de sites, digite o **IPv4** e a **chave de 32 caracteres** no app. Toque em **Conectar**. O app lembra os dados para a próxima sessão.
+5. Marque **Exibir chave e QR para parear** no receptor. Na versão em desenvolvimento, toque em **Ler QR Code** no ConneX, permita o acesso à câmera e aponte para o QR do PC. Na versão 0.2.1, use a câmera externa ou digite o **IPv4** e a **chave de 32 caracteres** no app. Toque em **Conectar**. O app lembra os dados para a próxima sessão.
 6. Confira **Conectado · RTT … ms** no celular e os valores mudando no receptor. Em `joy.cpl → Propriedades → Testar`, confira novamente botões e eixos e depois abra o jogo. No emulador, selecione o dispositivo Xbox 360/XInput.
 7. Mantenha o ConneX em primeiro plano. A tela fica ligada durante o uso. Ao trocar de app ou bloquear o celular, a transmissão é encerrada. Ao voltar, toque em **Conectar** novamente.
 
