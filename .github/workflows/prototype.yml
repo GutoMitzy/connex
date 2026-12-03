@@ -1,5 +1,7 @@
 name: ConneX
 on:
+  push:
+    branches: [ci/verificar-receptor-84c3693]
   workflow_dispatch:
     inputs:
       publish:
