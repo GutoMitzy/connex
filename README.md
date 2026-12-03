@@ -1,4 +1,4 @@
-<p align="center"><img src="dist/branding/connex.png" width="520" alt="ConneX"></p>
+<p align="center"><img src="dist/branding/connex.png" width="640" alt="ConneX"></p>
 
 # ConneX
 
