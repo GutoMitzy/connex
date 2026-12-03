@@ -18,7 +18,8 @@ O receptor aplica cada novo estado com `vgamepad`. Após 250 ms sem estado váli
 2. Se o seu PC já usa ViGEmBus (por exemplo, com outro programa de controles virtuais), experimente abrir o receptor primeiro. Se a criação do Xbox virtual falhar, instale o **ViGEmBus Setup 1.22.0** pelo [repositório oficial do driver](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0). Aceite a elevação do instalador e reinicie se ele pedir. O projeto do driver foi arquivado.
 3. Abra `ConneX-Windows.exe`. A janela deve mostrar **Xbox 360 virtual · aguardando o celular**. A versão em desenvolvimento abre apenas a janela do receptor.
 4. Se o Windows perguntar sobre acesso à rede, permita o receptor na **rede privada** em que vai jogar. Selecione o IPv4 da interface conectada ao roteador. Em caso de dúvida, rode `ipconfig` e procure o IPv4 do Wi-Fi ou da Ethernet que tem gateway padrão.
-5. Deixe o receptor aberto. Abra `joy.cpl` com **Win + R**. O controle Xbox deve aparecer mesmo antes de conectar o celular.
+5. Deixe o receptor aberto. Abra `joy.cpl` com **Win + R**. O controle Xbox deve aparecer mesmo antes de conectar o celular. Ao minimizar a janela, o receptor continua na bandeja do Windows. Clique no ícone para reabrir ou use **Sair** no menu dele.
+6. O receptor escuta somente no IPv4 selecionado e responde por ele. Ao trocar o IPv4, escute de novo no endereço novo. Se o painel mostrar **Datagramas 0**, nada chegou ao PC: use **Liberar a porta UDP no Firewall…** (cria uma regra de entrada UDP 28761 apenas para a rede local) e confira se o celular está no mesmo Wi-Fi. Se mostrar **recusados** iguais aos datagramas, a chave do app é diferente da do PC.
 
 ## Instalar no Android e jogar
 

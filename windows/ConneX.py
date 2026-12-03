@@ -8,12 +8,16 @@ def run():
         import ctypes
         import tkinter as tk
         from pathlib import Path
+        import pystray
+        import pystray._win32
         import qrcode
+        from receiver import shell
         dll = Path(sys._MEIPASS) / "vgamepad/win/vigem/client/x64/ViGEmClient.dll"
         ctypes.CDLL(str(dll))
         qr = qrcode.QRCode()
         qr.add_data("connex")
         assert qr.get_matrix()
+        assert shell.icon_frames(), "Ícone ConneX ausente no pacote."
         tk.Tk().destroy()
         return
     if "--simular" in sys.argv:

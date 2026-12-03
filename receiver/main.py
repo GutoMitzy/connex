@@ -1,32 +1,50 @@
 import argparse
-from pathlib import Path
-import sys
 import queue
 import socket
+import sys
 import threading
 import tkinter as tk
 from tkinter import ttk
 from urllib.parse import urlencode
 
+from . import shell
 from .gamepad import Xbox
 from .protocol import PORT
 from .server import Bridge, serve
 from .settings import addresses, pairing_key
 
 
+def open_sockets(ip):
+    """Escuta no IPv4 escolhido (as respostas saem com esse endereço) e no loopback para testes locais."""
+    socks = []
+    for target in dict.fromkeys((ip, "127.0.0.1")):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.bind((target, PORT))
+        except OSError:
+            sock.close()
+            if target == ip:
+                for opened in socks:
+                    opened.close()
+                raise
+            continue
+        socks.append(sock)
+    return socks
+
+
 def main():
     parser = argparse.ArgumentParser(description="Receptor ConneX")
     parser.add_argument("--diagnostico", action="store_true", help="receber sem driver")
     args = parser.parse_args()
+    shell.prepare_process()
     root = tk.Tk()
     root.title("ConneX · Receptor Windows")
+    shell.set_window_icon(root)
+    scale = max(1.0, root.winfo_fpixels("1i") / 96)
     panel = ttk.Frame(root, padding=18)
-    icon = Path(__file__).resolve().parents[1] / "dist/branding/connex.ico"
-    if sys.platform == "win32" and icon.is_file():
-        root.iconbitmap(default=str(icon))
     root.columnconfigure(0, weight=1)
     root.rowconfigure(0, weight=1)
-    root.minsize(340, 320)
+    root.minsize(int(340 * scale), int(320 * scale))
     panel.grid(sticky="nsew")
     panel.columnconfigure(0, weight=1)
     connection = ttk.LabelFrame(panel, text="Conexão", padding=12)
@@ -36,7 +54,7 @@ def main():
     details.columnconfigure(0, weight=1)
     details.grid(row=1, column=0, sticky="new", pady=(8, 0))
     def resize(event):
-        wide = event.width >= 740
+        wide = event.width >= 740 * scale
         panel.columnconfigure(1, weight=int(wide))
         details.grid_configure(row=0 if wide else 1, column=int(wide),
                                padx=(8 if wide else 0, 0), pady=(0 if wide else 8, 0))
@@ -73,7 +91,6 @@ def main():
         img.put(" ".join("{" + " ".join("black" if x else "white" for x in row) + "}" for row in rows))
         qr.image = img.zoom(4)
         qr.configure(image=qr.image)
-    chooser.bind("<<ComboboxSelected>>", show_qr)
     pairing_visible = tk.BooleanVar(value=False)
     def toggle_pairing():
         if pairing_visible.get():
@@ -83,17 +100,55 @@ def main():
         else:
             secret.set("")
             qr.grid_remove()
-        root.after_idle(lambda: root.minsize(340, panel.winfo_reqheight()))
+        root.after_idle(lambda: root.minsize(int(340 * scale), panel.winfo_reqheight()))
     ttk.Checkbutton(connection, text="Exibir chave e QR para parear",
                     variable=pairing_visible, command=toggle_pairing).grid(sticky="w")
     toggle_pairing()
     ttk.Label(details, textvariable=status, wraplength=340).grid(sticky="w")
     stats = ttk.Label(details)
     stats.grid(sticky="w")
+    hint = tk.StringVar()
+    ttk.Label(details, textvariable=hint, wraplength=340).grid(sticky="w", pady=(4, 0))
     stop = threading.Event()
     messages = queue.Queue()
+    actions = queue.Queue()
     bridge = None
-    worker = None
+    listener = {"stop": None, "worker": None}
+
+    def stop_listening():
+        if listener["stop"]:
+            listener["stop"].set()
+        if listener["worker"]:
+            listener["worker"].join(1)
+        listener["stop"] = listener["worker"] = None
+
+    def start_listening(*_):
+        stop_listening()
+        ip = address.get()
+        try:
+            socks = open_sockets(ip)
+        except OSError as exc:
+            status.set(f"Não foi possível abrir a UDP {PORT} em {ip}: {exc}. Feche outra instância do ConneX.")
+            return
+        halt = threading.Event()
+
+        def receive():
+            try:
+                serve(socks, bridge, halt)
+            except Exception as exc:
+                messages.put(f"Receptor interrompido: {exc}")
+            finally:
+                for sock in socks:
+                    sock.close()
+        listener["stop"], listener["worker"] = halt, threading.Thread(target=receive, daemon=True)
+        listener["worker"].start()
+        status.set(f"{mode} · escutando em {ip}:{PORT}, aguardando o celular.")
+
+    def select_address(*_):
+        show_qr()
+        if bridge:
+            start_listening()
+    chooser.bind("<<ComboboxSelected>>", select_address)
     try:
         mode = "Diagnóstico"
         sink = lambda state: None
@@ -105,20 +160,38 @@ def main():
                 mode = f"Diagnóstico · Xbox indisponível ({driver_error})"
         ttk.Label(details, text=mode, wraplength=340).grid(sticky="w")
         bridge = Bridge(key, sink, messages.put)
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.bind(("0.0.0.0", PORT))
-
-        def receive():
-            try:
-                with sock:
-                    serve(sock, bridge, stop)
-            except Exception as exc:
-                messages.put(f"Receptor interrompido: {exc}")
-        worker = threading.Thread(target=receive, daemon=True)
-        worker.start()
-        status.set(f"{mode} · aguardando o celular.")
+        start_listening()
     except Exception as exc:
         status.set(f"Falha ao iniciar: {exc}. Verifique o ViGEmBus, as dependências e a porta UDP.")
+    if sys.platform == "win32":
+        ttk.Button(details, text="Liberar a porta UDP no Firewall…",
+                   command=lambda: status.set(shell.allow_firewall(PORT))).grid(sticky="w", pady=(8, 0))
+
+    tray = shell.Tray("ConneX", lambda: actions.put("show"), lambda: actions.put("quit"))
+    def to_tray():
+        if root.state() == "iconic" and tray.show():
+            root.withdraw()
+    def minimized(event):
+        if event.widget is root and root.state() == "iconic":
+            root.after_idle(to_tray)
+    root.bind("<Unmap>", minimized)
+
+    def restore():
+        tray.hide()
+        root.deiconify()
+        root.state("normal")
+        root.lift()
+        root.focus_force()
+
+    def advice():
+        if not bridge or bridge.received:
+            return ""
+        if not bridge.datagrams:
+            return ("Nenhum pacote UDP chegou. Confira se o celular usa o mesmo Wi-Fi, se o IPv4 acima é o dele "
+                    "e libere a porta no Firewall (botão abaixo).")
+        if bridge.rejected == bridge.datagrams:
+            return "Chegam pacotes, mas a chave não confere. Refaça o pareamento pelo QR ou digite a chave atual."
+        return "Celular encontrado. Aguardando as entradas do controle."
 
     def refresh():
         while True:
@@ -126,16 +199,28 @@ def main():
                 status.set(messages.get_nowait())
             except queue.Empty:
                 break
+        while True:
+            try:
+                action = actions.get_nowait()
+            except queue.Empty:
+                break
+            if action == "show":
+                restore()
+            elif action == "quit":
+                close()
+                return
         if bridge:
             b, lx, ly, rx, ry, lt, rt = bridge.state
-            stats.configure(text=f"Pacotes {bridge.received} · lacunas {bridge.missing}\n"
+            stats.configure(text=f"Datagramas {bridge.datagrams} · recusados {bridge.rejected}\n"
+                            f"Pacotes {bridge.received} · lacunas {bridge.missing}\n"
                             f"Botões {b:04X} · LT {lt} · RT {rt}\nE ({lx}, {ly}) · D ({rx}, {ry})")
+            hint.set(advice())
         root.after(120, refresh)
 
     def close():
         stop.set()
-        if worker:
-            worker.join(1)
+        tray.hide()
+        stop_listening()
         root.destroy()
     root.protocol("WM_DELETE_WINDOW", close)
     refresh()
