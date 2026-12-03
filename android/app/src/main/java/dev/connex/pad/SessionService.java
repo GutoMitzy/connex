@@ -16,6 +16,9 @@ public final class SessionService extends Service {
     private static final String STOP = "dev.connex.pad.STOP";
     static Link link;
     static String failure;
+    static boolean focused;
+    private Notification.Builder notice;
+    private String lastText;
     private Link owned;
     private final Handler handler = new Handler();
 
@@ -46,20 +49,30 @@ public final class SessionService extends Service {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP), flags);
         PendingIntent stop = PendingIntent.getService(this, 1,
                 new Intent(this, SessionService.class).setAction(STOP), flags);
-        Notification notice = new Notification.Builder(this, CHANNEL)
+        notice = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle("ConneX · sessão com o PC")
                 .setContentText("Abra o ConneX para enviar comandos do controle.")
                 .setContentIntent(open).setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Encerrar conexão", stop).build())
-                .build();
-        startForeground(1, notice);
+                .addAction(new Notification.Action.Builder(null, "Encerrar conexão", stop).build());
+        startForeground(1, notice.build());
+    }
+
+    private String captureStatus() {
+        return focused ? "Controle disponível na janela do ConneX." : "Captura pausada. Abra o ConneX para enviar comandos.";
     }
 
     private final Runnable check = new Runnable() {
         @Override public void run() {
             if (owned == null || owned != link) return;
-            if (owned.isAlive()) handler.postDelayed(this, 1000);
+            if (owned.isAlive()) {
+                String text = captureStatus();
+                if (!text.equals(lastText)) {
+                    lastText = text;
+                    getSystemService(NotificationManager.class).notify(1, notice.setContentText(text).build());
+                }
+                handler.postDelayed(this, 1000);
+            }
             else {
                 failure = owned.status;
                 link = null;
