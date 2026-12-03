@@ -8,7 +8,7 @@ public class AndroidPeer {
                 || Mapping.stick(1, -1, 1, 0, true) != -32768
                 || Mapping.trigger(1, 0, 1) != 255 || Mapping.hat(-1, 1) != 6)
             throw new AssertionError("Normalização incorreta");
-        Link link = new Link("127.0.0.1", Integer.parseInt(args[0]), Wire.hexKey("000102030405060708090a0b0c0d0e0f"));
+        Link link = new Link(args.length > 1 ? args[1] : "127.0.0.1", Integer.parseInt(args[0]), Wire.hexKey("000102030405060708090a0b0c0d0e0f"));
         link.start();
         try {
             long start = System.nanoTime();

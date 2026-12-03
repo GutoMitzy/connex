@@ -11,7 +11,7 @@ from . import shell
 from .gamepad import Xbox
 from .protocol import PORT
 from .server import Bridge, serve
-from .settings import addresses, pairing_key
+from .settings import network_choices, pairing_key
 
 
 def open_sockets(ip):
@@ -65,8 +65,9 @@ def main():
     panel.bind("<Configure>", resize)
     status = tk.StringVar(value="Inicializando receptor…")
     ttk.Label(connection, text="Conectar o celular", font=("Segoe UI", 16)).grid(sticky="w")
-    ttk.Label(connection, text="Selecione o IPv4 da rede usada pelo Android.").grid(sticky="w")
-    ips = addresses()
+    ttk.Label(connection, text="Escolha a interface do PC conectada à rede do celular.").grid(sticky="w")
+    choices = network_choices()
+    ips = list(choices)
     address = tk.StringVar(value=ips[0])
     chooser = ttk.Combobox(connection, values=ips, textvariable=address, state="readonly", width=35)
     chooser.grid(sticky="ew", pady=5)
@@ -83,7 +84,7 @@ def main():
         except ImportError:
             qr.configure(text="Digite o IP e a chave no app.")
             return
-        uri = "connex://pair?" + urlencode(dict(host=address.get(), key=key.hex()))
+        uri = "connex://pair?" + urlencode(dict(host=choices[address.get()], key=key.hex()))
         matrix = qrcode.QRCode(border=4)
         matrix.add_data(uri)
         rows = matrix.get_matrix()
@@ -124,7 +125,7 @@ def main():
 
     def start_listening(*_):
         stop_listening()
-        ip = address.get()
+        ip = choices[address.get()]
         try:
             socks = open_sockets(ip)
         except OSError as exc:

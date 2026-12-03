@@ -54,6 +54,10 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         TextView title = label(layout, "ConneX");
         title.setTextSize(30);
         label(layout, "Pareie o controle no Bluetooth do Android. Leia o QR do receptor ou preencha os campos.");
+        Button wifi = new Button(this);
+        wifi.setText("Selecionar rede Wi-Fi");
+        wifi.setOnClickListener(v -> startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)));
+        layout.addView(wifi);
         Button scan = new Button(this);
         scan.setText("Ler QR Code");
         scan.setOnClickListener(v -> startScan());
@@ -181,8 +185,12 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         byte[] key;
         try { key = Wire.hexKey(value); } catch (IllegalArgumentException e) { secret.setError(e.getMessage()); return; }
         prefs.edit().putString("host", ip).putString("key", value).apply();
-        bindToLocalNetwork(ip);
-        link = new Link(ip, 28761, key);
+        Network lan = localNetwork(ip);
+        if (lan == null) {
+            network.setText("Nenhuma rede Wi-Fi ou Ethernet ativa. Selecione a rede do PC.");
+            return;
+        }
+        link = new Link(ip, 28761, key, socket -> lan.bindSocket(socket));
         link.publish(state);
         link.start();
         toggle.setText("Desconectar");
@@ -192,28 +200,23 @@ public final class MainActivity extends Activity implements InputManager.InputDe
     }
 
     /** Com dados móveis ativos e Wi-Fi sem internet, o Android pode mandar o UDP pela operadora. Fixa a rota na rede do PC. */
-    private void bindToLocalNetwork(String ip) {
-        try {
-            ConnectivityManager manager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (manager == null) return;
-            String[] parts = ip.split("[.]");
-            byte[] target = new byte[4];
-            for (int i = 0; i < 4; i++) target[i] = (byte) Integer.parseInt(parts[i]);
-            for (Network candidate : manager.getAllNetworks()) {
-                LinkProperties properties = manager.getLinkProperties(candidate);
-                if (properties == null) continue;
-                for (LinkAddress address : properties.getLinkAddresses()) {
-                    if (sameSubnet(address, target)) { manager.bindProcessToNetwork(candidate); return; }
-                }
-            }
-        } catch (RuntimeException ignored) { }
-    }
-
-    private void releaseNetwork() {
-        try {
-            ConnectivityManager manager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (manager != null) manager.bindProcessToNetwork(null);
-        } catch (RuntimeException ignored) { }
+    private Network localNetwork(String ip) {
+        ConnectivityManager manager = (ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        String[] parts = ip.split("[.]");
+        byte[] target = new byte[4];
+        for (int i = 0; i < 4; i++) target[i] = (byte)Integer.parseInt(parts[i]);
+        Network fallback = null;
+        for (Network candidate : manager.getAllNetworks()) {
+            android.net.NetworkCapabilities caps = manager.getNetworkCapabilities(candidate);
+            if (caps == null || (!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                    && !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))
+                    || caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue;
+            if (fallback == null || candidate.equals(manager.getActiveNetwork())) fallback = candidate;
+            LinkProperties properties = manager.getLinkProperties(candidate);
+            if (properties != null) for (LinkAddress address : properties.getLinkAddresses())
+                if (sameSubnet(address, target)) return candidate;
+        }
+        return fallback;
     }
 
     private static boolean sameSubnet(LinkAddress address, byte[] target) {
@@ -229,7 +232,6 @@ public final class MainActivity extends Activity implements InputManager.InputDe
 
     private void disconnect() {
         if (link != null) { link.finish(); link = null; }
-        releaseNetwork();
         toggle.setText("Conectar");
         network.setText("Desconectado");
         host.setEnabled(true);

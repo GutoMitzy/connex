@@ -24,8 +24,14 @@ final class Link extends Thread {
     private volatile boolean running = true;
     volatile String status = "Procurando o receptor…";
 
-    Link(String host, int port, byte[] key) {
+    interface SocketBinder { void bind(java.net.DatagramSocket socket) throws IOException; }
+    private final SocketBinder binder;
+
+    Link(String host, int port, byte[] key) { this(host, port, key, socket -> {}); }
+
+    Link(String host, int port, byte[] key, SocketBinder binder) {
         super("ConneX-UDP");
+        this.binder = binder;
         this.host = host;
         this.port = port;
         this.key = key;
@@ -62,6 +68,7 @@ final class Link extends Thread {
     @Override public void run() {
         try (Selector poll = Selector.open(); DatagramChannel socket = DatagramChannel.open()) {
             selector = poll;
+            binder.bind(socket.socket());
             socket.configureBlocking(false);
             socket.connect(new InetSocketAddress(host, port));
             socket.register(poll, SelectionKey.OP_READ);
