@@ -185,68 +185,15 @@ def main():
     except Exception as exc:
         status.set(f"Falha ao iniciar: {exc}. Verifique o ViGEmBus, as dependências e a porta UDP.")
     if sys.platform == "win32":
-        ttk.Button(details, text="Liberar a porta UDP no Firewall…",
-                   command=lambda: status.set(shell.allow_firewall(PORT))).grid(sticky="w", pady=(8, 0))
+        def configure_firewall():
+            firewall_button.state(["disabled"])
+            status.set("Aguardando o resultado do Firewall do Windows.")
+            def apply_rule():
+                try:
+                    messages.put(shell.allow_firewall(PORT))
+                finally:
+                    actions.put("firewall_done")
+            threading.Thread(target=apply_rule, daemon=True).start()
 
-    tray = shell.Tray("ConneX", lambda: actions.put("show"), lambda: actions.put("quit"))
-    def to_tray():
-        if root.state() == "iconic" and tray.show():
-            root.withdraw()
-    def minimized(event):
-        if event.widget is root and root.state() == "iconic":
-            root.after_idle(to_tray)
-    root.bind("<Unmap>", minimized)
-
-    def restore():
-        tray.hide()
-        root.deiconify()
-        root.state("normal")
-        root.lift()
-        root.focus_force()
-
-    def advice():
-        if not bridge or bridge.received:
-            return ""
-        if not bridge.datagrams:
-            return ("Nenhum pacote UDP chegou. Confira se o celular usa o mesmo Wi-Fi, se o destino no app é o IPv4 deste PC "
-                    "e libere a porta no Firewall (botão abaixo).")
-        if bridge.rejected == bridge.datagrams:
-            return "Chegam pacotes, mas a chave não confere. Refaça o pareamento pelo QR ou digite a chave atual."
-        return "Celular encontrado. Aguardando as entradas do controle."
-
-    def refresh():
-        while True:
-            try:
-                status.set(messages.get_nowait())
-            except queue.Empty:
-                break
-        while True:
-            try:
-                action = actions.get_nowait()
-            except queue.Empty:
-                break
-            if action == "show":
-                restore()
-            elif action == "quit":
-                close()
-                return
-        if bridge:
-            b, lx, ly, rx, ry, lt, rt = bridge.state
-            stats.configure(text=f"Datagramas {bridge.datagrams} · recusados {bridge.rejected}\n"
-                            f"Pacotes {bridge.received} · lacunas {bridge.missing}\n"
-                            f"Botões {b:04X} · LT {lt} · RT {rt}\nE ({lx}, {ly}) · D ({rx}, {ry})")
-            hint.set(advice())
-        root.after(120, refresh)
-
-    def close():
-        stop.set()
-        tray.hide()
-        stop_listening()
-        root.destroy()
-    root.protocol("WM_DELETE_WINDOW", close)
-    refresh()
-    root.mainloop()
-
-
-if __name__ == "__main__":
-    main()
+        firewall_button = ttk.Button(details, text="Liberar a porta UDP no Firewall.", command=configure_firewall)
+        firewall_button.grid(sticky="w", pady=(8, 0))

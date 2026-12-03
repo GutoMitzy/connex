@@ -83,15 +83,40 @@ def allow_firewall(port):
     """Pede elevação (UAC) e libera a UDP da porta somente para a sub-rede local."""
     if sys.platform != "win32":
         return "Disponível apenas no Windows."
-    import ctypes
-    command = (f"/c netsh advfirewall firewall delete rule name={RULE} & "
-               f"netsh advfirewall firewall add rule name={RULE} dir=in action=allow "
-               f"protocol=UDP localport={port} profile=any remoteip=localsubnet")
-    ctypes.windll.shell32.ShellExecuteW.restype = ctypes.c_void_p
-    result = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", command, None, 0)
-    if (result or 0) <= 32:
-        return "Permissão de administrador não concedida. A regra do Firewall não foi criada."
-    return f"Regra do Firewall solicitada para a UDP {port} na rede local. Se aceitou o aviso, tente conectar de novo."
+    import os
+    import subprocess
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        raise ValueError("Porta UDP inválida")
+    powershell = str(Path(os.environ["SystemRoot"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
+    script = f"""
+$ErrorActionPreference = 'Stop'
+try {{
+    $spec = @{{Protocol='UDP'; LocalPort={port}; RemoteAddress='LocalSubnet'; Direction='Inbound'; Action='Allow'; Profile='Any'; Enabled='True'}}
+    if (Get-NetFirewallRule -Name '{RULE}' -PolicyStore PersistentStore -ErrorAction SilentlyContinue) {{
+        Set-NetFirewallRule -Name '{RULE}' -PolicyStore PersistentStore @spec
+    }} else {{
+        New-NetFirewallRule -Name '{RULE}' -DisplayName '{RULE}' -PolicyStore PersistentStore @spec | Out-Null
+    }}
+    $rule = Get-NetFirewallRule -Name '{RULE}' -PolicyStore ActiveStore
+    if ($rule.Enabled -ne 'True' -or $rule.Action -ne 'Allow') {{ exit 2 }}
+    exit 0
+}} catch {{ exit 1 }}
+"""
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    launcher = ("try { $p = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') "
+                f"-ArgumentList '-NoProfile -NonInteractive -EncodedCommand {encoded}' "
+                "-Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop; exit $p.ExitCode "
+                "} catch { exit 3 }")
+    try:
+        result = subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", launcher],
+                                creationflags=subprocess.CREATE_NO_WINDOW, check=False)
+    except OSError:
+        return "O Windows não conseguiu iniciar o utilitário do Firewall."
+    if result.returncode == 3:
+        return "A elevação não foi concluída. O Windows não confirmou a regra."
+    if result.returncode != 0:
+        return "Falha ao criar ou confirmar a regra ativa no Firewall do Windows."
+    return f"Regra de entrada UDP {port} confirmada no Firewall do Windows para a sub-rede local."
 
 
 class Tray:
