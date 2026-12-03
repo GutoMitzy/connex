@@ -41,28 +41,48 @@ def main():
     root.title("ConneX · Receptor Windows")
     shell.set_window_icon(root)
     scale = max(1.0, root.winfo_fpixels("1i") / 96)
-    panel = ttk.Frame(root, padding=18)
+    # Keep the viewport independent of the requested size of its children.
+    viewport = tk.Canvas(root, highlightthickness=0)
+    scrollbar = ttk.Scrollbar(root, orient="vertical", command=viewport.yview)
+    viewport.configure(yscrollcommand=scrollbar.set)
+    viewport.grid(row=0, column=0, sticky="nsew")
+    scrollbar.grid(row=0, column=1, sticky="ns")
     root.columnconfigure(0, weight=1)
     root.rowconfigure(0, weight=1)
-    root.minsize(int(340 * scale), int(320 * scale))
-    panel.grid(sticky="nsew")
+    panel = ttk.Frame(viewport, padding=12)
+    item = viewport.create_window(0, 0, anchor="nw", window=panel)
     panel.columnconfigure(0, weight=1)
     connection = ttk.LabelFrame(panel, text="Conexão", padding=12)
     connection.columnconfigure(0, weight=1)
     connection.grid(row=0, column=0, sticky="new")
     details = ttk.LabelFrame(panel, text="Estado do receptor", padding=12)
     details.columnconfigure(0, weight=1)
-    details.grid(row=1, column=0, sticky="new", pady=(8, 0))
+    wide = None
+
     def resize(event):
-        wide = event.width >= 740 * scale
-        panel.columnconfigure(1, weight=int(wide))
-        details.grid_configure(row=0 if wide else 1, column=int(wide),
-                               padx=(8 if wide else 0, 0), pady=(0 if wide else 8, 0))
-        for group in (connection, details):
-            for widget in group.winfo_children():
-                if isinstance(widget, ttk.Label):
-                    widget.configure(wraplength=max(200, group.winfo_width()-32))
-    panel.bind("<Configure>", resize)
+        nonlocal wide
+        viewport.itemconfigure(item, width=event.width)
+        side_by_side = event.width >= 740 * scale
+        if wide != side_by_side:
+            wide = side_by_side
+            panel.columnconfigure(1, weight=int(wide))
+            details.grid(row=int(not wide), column=int(wide), sticky="new",
+                         padx=(8 if wide else 0, 0), pady=(0 if wide else 8, 0))
+
+    viewport.bind("<Configure>", resize)
+    panel.bind("<Configure>", lambda _: viewport.configure(scrollregion=viewport.bbox(item)))
+    root.bind("<MouseWheel>", lambda e: viewport.yview_scroll(-int(e.delta / 120), "units"))
+    min_width = min(int(390 * scale), root.winfo_screenwidth())
+    max_height = max(200, root.winfo_screenheight() - int(100 * scale))
+    root.minsize(min_width, min(max_height, int(270 * scale)))
+    root.geometry(f"{min(int(800 * scale), root.winfo_screenwidth())}x{min(int(340 * scale), max_height)}")
+
+    def fit_pairing():
+        root.update_idletasks()
+        height = min(max_height, panel.winfo_reqheight())
+        if root.state() == "normal" and height > root.winfo_height():
+            root.geometry(f"{root.winfo_width()}x{height}")
+
     status = tk.StringVar(value="Inicializando receptor…")
     ttk.Label(connection, text="Conectar o celular", font=("Segoe UI", 16)).grid(sticky="w")
     ttk.Label(connection, text="Escolha a interface do PC conectada à rede do celular.").grid(sticky="w")
@@ -101,7 +121,7 @@ def main():
         else:
             secret.set("")
             qr.grid_remove()
-        root.after_idle(lambda: root.minsize(int(340 * scale), panel.winfo_reqheight()))
+        root.after_idle(fit_pairing)
     ttk.Checkbutton(connection, text="Exibir chave e QR para parear",
                     variable=pairing_visible, command=toggle_pairing).grid(sticky="w")
     toggle_pairing()
@@ -188,7 +208,7 @@ def main():
         if not bridge or bridge.received:
             return ""
         if not bridge.datagrams:
-            return ("Nenhum pacote UDP chegou. Confira se o celular usa o mesmo Wi-Fi, se o IPv4 acima é o dele "
+            return ("Nenhum pacote UDP chegou. Confira se o celular usa o mesmo Wi-Fi, se o destino no app é o IPv4 deste PC "
                     "e libere a porta no Firewall (botão abaixo).")
         if bridge.rejected == bridge.datagrams:
             return "Chegam pacotes, mas a chave não confere. Refaça o pareamento pelo QR ou digite a chave atual."
