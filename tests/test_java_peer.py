@@ -49,7 +49,8 @@ class AndroidInterop(unittest.TestCase):
             subprocess.run(["javac", "-encoding", "UTF-8", "-d", build, *sources, ROOT / "tests/AndroidPeer.java"], check=True, timeout=45)
             sock.bind((host, 0))
             stop = threading.Event()
-            worker = threading.Thread(target=serve, args=(sock, LossyBridge(bytes(range(16)), states.append, lambda _: None), stop))
+            bridge = LossyBridge(bytes(range(16)), states.append, lambda _: None)
+            worker = threading.Thread(target=serve, args=(sock, bridge, stop))
             worker.start()
             try:
                 subprocess.run(["java","-cp",build,"dev.connex.pad.AndroidPeer",str(sock.getsockname()[1]), host], check=True, timeout=10)
