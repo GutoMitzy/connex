@@ -24,17 +24,15 @@ import android.view.MotionEvent;
 import android.view.WindowManager;
 import android.widget.*;
 import java.util.Arrays;
-import java.util.Locale;
 
 public final class MainActivity extends Activity implements InputManager.InputDeviceListener {
     private final Handler ui = new Handler();
     private final int[] state = new int[7];
     private int deviceId = -1, keys, hat, analogLt, analogRt;
     private boolean digitalLt, digitalRt;
-    private String deviceName = "Pressione um botão do Pro Controller.";
-    private Link link;
+    private boolean showingSession;
     private EditText host, secret;
-    private TextView network, diagnostic;
+    private TextView network;
     private Button toggle;
     private CheckBox swap;
     private SharedPreferences prefs;
@@ -81,12 +79,10 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         });
         layout.addView(dim);
         network = label(layout, "Desconectado");
-        diagnostic = label(layout, "");
-        diagnostic.setTextIsSelectable(false);
-        toggle.setOnClickListener(v -> { if (link == null) connect(); else disconnect(); });
+        toggle.setOnClickListener(v -> { if (SessionService.link == null) connect(); else disconnect(); });
         layout.setFocusableInTouchMode(true);
         layout.requestFocus();
-        acceptPair(getIntent());
+        if (saved == null) acceptPair(getIntent());
         showLastCrash();
     }
 
@@ -194,14 +190,13 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             network.setText("Nenhuma rede Wi-Fi ou Ethernet ativa. Selecione a rede do PC.");
             return;
         }
-        link = new Link(ip, 28761, key, socket -> lan.bindSocket(socket));
-        link.publish(state);
-        link.start();
-        toggle.setText("Desconectar");
-        host.setEnabled(false);
-        secret.setEnabled(false);
-        updateBrightness();
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        SessionService.start(this, new Link(ip, 28761, key, socket -> lan.bindSocket(socket)));
+        SessionService.link.publish(state);
+        showSession(true);
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
     }
 
     /** Com dados móveis ativos e Wi-Fi sem internet, o Android pode mandar o UDP pela operadora. Fixa a rota na rede do PC. */
@@ -237,33 +232,34 @@ public final class MainActivity extends Activity implements InputManager.InputDe
 
     private void updateBrightness() {
         WindowManager.LayoutParams params = getWindow().getAttributes();
-        params.screenBrightness = link != null && prefs.getBoolean("dim", false) ? 0.01f : -1f;
+        params.screenBrightness = SessionService.link != null && prefs.getBoolean("dim", false) ? 0.01f : -1f;
         getWindow().setAttributes(params);
     }
 
     private void disconnect() {
-        if (link != null) { link.finish(); link = null; }
+        SessionService.end(this);
+        showSession(false);
+    }
+
+    private void showSession(boolean active) {
+        showingSession = active;
         updateBrightness();
-        toggle.setText("Conectar");
-        network.setText("Desconectado");
-        host.setEnabled(true);
-        secret.setEnabled(true);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        toggle.setText(active ? "Desconectar" : "Conectar");
+        host.setEnabled(!active);
+        secret.setEnabled(!active);
+        if (active) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            network.setText("Desconectado");
+        }
     }
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
-            if (link != null) {
-                String message = link.status;
-                if (!link.isAlive()) disconnect();
-                network.setText(message);
-            }
-            StringBuilder buttons = new StringBuilder();
-            int[] bits = {4096,8192,16384,32768,256,512,16,32,64,128,1,2,4,8};
-            String[] names = {"A","B","X","Y","LB","RB","Start","Back","L3","R3","↑","↓","←","→"};
-            for (int i=0; i<bits.length; i++) if ((state[0]&bits[i]) != 0) buttons.append(names[i]).append(' ');
-            diagnostic.setText(String.format(Locale.getDefault(), "%s\nBotões Xbox: %s\nE (%d, %d)   D (%d, %d)\nLT %d   RT %d",
-                    deviceName, buttons.length() == 0 ? "—" : buttons.toString(), state[1],state[2],state[3],state[4],state[5],state[6]));
+            Link link = SessionService.link;
+            if (showingSession != (link != null)) showSession(link != null);
+            if (link != null) network.setText(link.status);
+            else if (SessionService.failure != null) network.setText(SessionService.failure);
             ui.postDelayed(this, 125);
         }
     };
@@ -273,9 +269,13 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         ((InputManager)getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(this, ui);
         ui.post(refresh);
     }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) clearState();
+    }
+
     @Override protected void onPause() {
         clearState();
-        disconnect();
         ui.removeCallbacks(refresh);
         ((InputManager)getSystemService(Context.INPUT_SERVICE)).unregisterInputDeviceListener(this);
         super.onPause();
@@ -288,7 +288,6 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         if (deviceId == id) {
             clearState();
             deviceId = -1;
-            deviceName = "Controle desconectado. Pressione um botão após reconectar.";
         }
     }
 
@@ -296,7 +295,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         if (device == null || device.isVirtual() || (!device.supportsSource(InputDevice.SOURCE_GAMEPAD)
                 && !device.supportsSource(InputDevice.SOURCE_JOYSTICK))) return false;
         if (deviceId >= 0 && InputDevice.getDevice(deviceId) == null) { clearState(); deviceId = -1; }
-        if (deviceId == -1) { deviceId = device.getId(); deviceName = device.getName(); }
+        if (deviceId == -1) deviceId = device.getId();
         return deviceId == device.getId();
     }
     private void clearState() {
@@ -309,7 +308,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         state[0] = keys | hat;
         state[5] = digitalLt ? 255 : analogLt;
         state[6] = digitalRt ? 255 : analogRt;
-        if (link != null) link.publish(state);
+        if (SessionService.link != null) SessionService.link.publish(state);
     }
 
     private int button(int code) {

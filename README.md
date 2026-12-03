@@ -26,10 +26,10 @@ O receptor aplica cada novo estado com `vgamepad`. Após 250 ms sem estado váli
 1. Use **Android 8.0 ou superior**. Baixe `ConneX-Android.apk` da mesma prévia. Abra o APK, permita a instalação por essa fonte se solicitado e toque em **Instalar**. Você pode retirar essa permissão depois. O APK distribuído tem a depuração desativada. Cada build de protótipo usa uma chave de assinatura temporária. Para substituir uma versão anterior, pode ser necessário desinstalá-la e parear o app novamente.
 2. Coloque o celular no Wi-Fi da mesma rede do PC. O PC também pode usar Ethernet. A comunicação do jogo é local.
 3. Coloque o controle Bluetooth em modo de pareamento conforme as instruções do fabricante. No Android, abra **Configurações → Bluetooth → Parear novo dispositivo** e selecione o controle.
-4. Abra o **ConneX** e pressione um botão. A seção de diagnóstico deve exibir o nome do dispositivo. Teste os botões, o direcional, os analógicos e os gatilhos disponíveis no seu controle. Você já consegue testar essa parte com o receptor fechado.
+4. Abra o ConneX. Na versão em desenvolvimento (0.2.5), os botões e eixos podem ser conferidos no receptor Windows após o pareamento.
 5. Marque **Exibir chave e QR para parear** no receptor. Na versão em desenvolvimento, toque em **Ler QR Code** no ConneX, aguarde o leitor do Google Play Services e aponte para o QR do PC. O primeiro uso pode exigir baixar o módulo de leitura. Em celulares sem Google Play Services ou na versão 0.2.1, use a câmera externa ou digite o **IPv4** e a **chave de 32 caracteres** no app. Toque em **Conectar**. O app lembra os dados para a próxima sessão.
 6. Confira **Conectado · RTT … ms** no celular e os valores mudando no receptor. Em `joy.cpl → Propriedades → Testar`, confira novamente botões e eixos e depois abra o jogo. No emulador, selecione o dispositivo Xbox 360/XInput.
-7. Mantenha o ConneX em primeiro plano. Para apagar fisicamente o painel, siga a seção **Jogar com o painel do celular apagado**. Para reduzir o brilho só nesta janela, marque **Usar brilho mínimo durante a transmissão**. A tela continua ligada para o Android entregar os botões e eixos. Ao trocar de app ou bloquear o celular, a transmissão é encerrada. Ao voltar, toque em **Conectar** novamente.
+7. Na versão em desenvolvimento (0.2.5), permita as notificações ao conectar. A notificação da sessão permite voltar ao app ou **Encerrar conexão**. Ao minimizar ou bloquear, o serviço mantém a sessão UDP enquanto o Android permite; o controle é neutralizado ao perder o foco. Volte ao app para enviar novos comandos. Para jogar com o painel fisicamente apagado e o ConneX com foco, veja **Jogar com o painel do celular apagado**.
 
 ## Compilar ou executar pelo código-fonte
 
@@ -47,7 +47,7 @@ O receptor pode usar o scrcpy para apagar fisicamente o painel enquanto o Androi
 3. Desbloqueie o telefone, abra o ConneX, toque em **Conectar** e confirme que os botões chegam ao receptor. No Windows, abra `windows\Tela-apagada.cmd`. O painel deve apagar. Mantenha o ConneX em primeiro plano e a sessão do scrcpy aberta. Você pode minimizar a janela do scrcpy.
 4. Para conferir a captura, abra `joy.cpl` → controle Xbox → **Propriedades** → **Testar**. Com o painel apagado, aperte e solte um botão várias vezes e mova os dois analógicos. O contador de pacotes sozinho também avança em repouso e não comprova a captura. Ao terminar, use o botão de energia para reacender o painel e feche o scrcpy.
 
-O botão físico de bloqueio e a troca de aplicativo podem tirar o foco do ConneX e encerrar a sessão. O script requer uma conexão de depuração autorizada enquanto estiver em uso.
+O botão físico de bloqueio e a troca de aplicativo podem interromper a captura dos comandos. O script requer uma conexão de depuração autorizada enquanto estiver em uso.
 
 [Controle do painel pelo scrcpy](https://github.com/Genymobile/scrcpy/blob/master/doc/device.md#turn-screen-off) · [Pareamento ADB por Wi-Fi](https://developer.android.com/tools/adb#wireless-android11-command-line)
 
