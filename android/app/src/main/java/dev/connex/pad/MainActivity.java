@@ -1,6 +1,14 @@
 package dev.connex.pad;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 import android.content.Context;
@@ -34,6 +42,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        recordCrashes();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         prefs = getSharedPreferences("pairing", MODE_PRIVATE);
         ScrollView scroll = new ScrollView(this);
@@ -48,11 +57,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         label(layout, "Pareie o controle no Bluetooth do Android. Leia o QR do receptor ou preencha os campos.");
         Button scan = new Button(this);
         scan.setText("Ler QR Code");
-        scan.setOnClickListener(v -> new IntentIntegrator(this)
-                .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                .setPrompt("Aponte para o QR do receptor ConneX")
-                .setBeepEnabled(false)
-                .initiateScan());
+        scan.setOnClickListener(v -> startScan());
         layout.addView(scan);
         host = field(layout, "IPv4 do computador", prefs.getString("host", ""));
         secret = field(layout, "Chave do receptor", prefs.getString("key", ""));
@@ -75,6 +80,63 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         layout.setFocusableInTouchMode(true);
         layout.requestFocus();
         acceptPair(getIntent());
+        showLastCrash();
+    }
+
+    private static boolean crashRecorderInstalled;
+
+    private void recordCrashes() {
+        if (crashRecorderInstalled) return;
+        crashRecorderInstalled = true;
+        final Context app = getApplicationContext();
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try {
+                java.io.StringWriter text = new java.io.StringWriter();
+                error.printStackTrace(new java.io.PrintWriter(text));
+                String trace = text.toString();
+                app.getSharedPreferences("crash", MODE_PRIVATE).edit()
+                        .putString("last", trace.substring(0, Math.min(trace.length(), 3000))).commit();
+            } catch (Throwable ignored) { }
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+    }
+
+    /** O app bloqueia capturas de tela; por isso o erro é mostrado resumido e copiado para colar no suporte. */
+    private void showLastCrash() {
+        SharedPreferences crash = getSharedPreferences("crash", MODE_PRIVATE);
+        String trace = crash.getString("last", null);
+        if (trace == null) return;
+        crash.edit().clear().apply();
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("ConneX erro", trace));
+        network.setText("O app fechou com erro da última vez (detalhes copiados para a área de transferência):\n"
+                + trace.substring(0, Math.min(trace.length(), 400)));
+    }
+
+    private static final int CAMERA_REQUEST = 51;
+
+    private void startScan() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMERA_REQUEST);
+            return;
+        }
+        try {
+            new IntentIntegrator(this)
+                    .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                    .setPrompt("Aponte para o QR do receptor ConneX")
+                    .setBeepEnabled(false)
+                    .initiateScan();
+        } catch (RuntimeException e) {
+            network.setText("Não foi possível abrir a câmera (" + e.getClass().getSimpleName() + "). Digite o IP e a chave.");
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != CAMERA_REQUEST) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startScan();
+        else network.setText("Permissão da câmera negada. Digite o IP e a chave manualmente.");
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -87,7 +149,10 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             return;
         }
         network.setText("QR inválido. Leia o código exibido pelo receptor ConneX.");
-        if (content.length() <= 512) acceptPair(new Intent(Intent.ACTION_VIEW, Uri.parse(content)));
+        if (content.length() <= 512) {
+            try { acceptPair(new Intent(Intent.ACTION_VIEW, Uri.parse(content))); }
+            catch (RuntimeException e) { network.setText("QR inválido. Leia o código exibido pelo receptor ConneX."); }
+        }
     }
 
     private TextView label(LinearLayout layout, String text) {
@@ -142,6 +207,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         byte[] key;
         try { key = Wire.hexKey(value); } catch (IllegalArgumentException e) { secret.setError(e.getMessage()); return; }
         prefs.edit().putString("host", ip).putString("key", value).apply();
+        bindToLocalNetwork(ip);
         link = new Link(ip, 28761, key);
         link.publish(state);
         link.start();
@@ -151,8 +217,45 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
+    /** Com dados móveis ativos e Wi-Fi sem internet, o Android pode mandar o UDP pela operadora. Fixa a rota na rede do PC. */
+    private void bindToLocalNetwork(String ip) {
+        try {
+            ConnectivityManager manager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (manager == null) return;
+            String[] parts = ip.split("[.]");
+            byte[] target = new byte[4];
+            for (int i = 0; i < 4; i++) target[i] = (byte) Integer.parseInt(parts[i]);
+            for (Network candidate : manager.getAllNetworks()) {
+                LinkProperties properties = manager.getLinkProperties(candidate);
+                if (properties == null) continue;
+                for (LinkAddress address : properties.getLinkAddresses()) {
+                    if (sameSubnet(address, target)) { manager.bindProcessToNetwork(candidate); return; }
+                }
+            }
+        } catch (RuntimeException ignored) { }
+    }
+
+    private void releaseNetwork() {
+        try {
+            ConnectivityManager manager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (manager != null) manager.bindProcessToNetwork(null);
+        } catch (RuntimeException ignored) { }
+    }
+
+    private static boolean sameSubnet(LinkAddress address, byte[] target) {
+        byte[] mine = address.getAddress().getAddress();
+        if (mine.length != 4) return false;
+        int bits = address.getPrefixLength();
+        for (int i = 0; i < 4 && bits > 0; i++, bits -= 8) {
+            int mask = bits >= 8 ? 0xFF : (0xFF << (8 - bits)) & 0xFF;
+            if ((mine[i] & mask) != (target[i] & mask)) return false;
+        }
+        return true;
+    }
+
     private void disconnect() {
         if (link != null) { link.finish(); link = null; }
+        releaseNetwork();
         toggle.setText("Conectar");
         network.setText("Desconectado");
         host.setEnabled(true);
