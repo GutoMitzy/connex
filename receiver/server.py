@@ -1,3 +1,5 @@
+from .dsu import MotionServer
+from .protocol import decode_motion
 import secrets
 import select
 import socket
@@ -16,6 +18,8 @@ class Bridge:
         self.owner = None
         self.client = self.session = ZERO
         self.sequence = 0
+        self.motion_server = None
+        self.motion_time = 0
         self.last_seen = 0.
         self.state = NEUTRAL
         self.received = self.missing = 0
@@ -35,12 +39,22 @@ class Bridge:
     def receive(self, data, peer, now):
         self.expire(now)
         self.datagrams += 1
+        if data[:5] == b"CNX1\x05":
+            sample = decode_motion(data, self.key)
+            if sample is None:
+                self.rejected += 1
+            elif peer == self.owner and sample[:2] == (self.client, self.session) and sample[2] > self.motion_time:
+                self.motion_time = sample[2]
+                if self.motion_server:
+                    self.motion_server.publish(sample[2], sample[3], now)
+            return
         frame = decode(data, self.key)
         if frame is None:
             self.rejected += 1
             return
         if frame.kind == HELLO and frame.session == ZERO and frame.sequence == 0:
             if self.owner is None:
+                self.motion_time = 0
                 self.owner, self.client = peer, frame.client
                 self.session = secrets.token_bytes(8)
                 self.sequence = self.received = self.missing = 0
@@ -65,9 +79,15 @@ class Bridge:
         return Frame(ACK, self.client, self.session, self.sequence).encode(self.key)
 
 
-def serve(socks, bridge, stop):
+def serve(socks, bridge, stop, motion=False):
     """Atende um ou mais sockets UDP; cada resposta sai pelo socket que recebeu."""
     socks = list(socks) if isinstance(socks, (list, tuple)) else [socks]
+    if motion:
+        try:
+            bridge.motion_server = MotionServer()
+            socks = [*socks, bridge.motion_server.sock]
+        except OSError as exc:
+            bridge.log(f"Saída DSU indisponível em 127.0.0.1:26760: {exc}")
     try:
         while not stop.is_set():
             ready = select.select(socks, [], [], .025)[0]
@@ -75,6 +95,10 @@ def serve(socks, bridge, stop):
                 bridge.expire(time.monotonic())
                 continue
             for sock in ready:
+                if bridge.motion_server and sock is bridge.motion_server.sock:
+                    bridge.motion_server.request(time.monotonic())
+                    bridge.expire(time.monotonic())
+                    continue
                 try:
                     data, peer = sock.recvfrom(1024)
                 except (socket.timeout, BlockingIOError, ConnectionResetError):
@@ -87,4 +111,7 @@ def serve(socks, bridge, stop):
                     except ConnectionResetError:
                         pass
     finally:
+        if bridge.motion_server:
+            bridge.motion_server.sock.close()
+            bridge.motion_server = None
         bridge.change(NEUTRAL)

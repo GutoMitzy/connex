@@ -55,3 +55,9 @@ O botão físico de bloqueio e a troca de aplicativo podem interromper a captura
 
 [Abra um relato no GitHub](https://github.com/GutoMitzy/connex/issues/new?template=problema.yml). Informe em qual etapa o sinal para: diagnóstico no celular, confirmação UDP no PC ou controle virtual no jogo. Mantenha a porta UDP restrita à rede privada. Se já compartilhou o QR, feche o receptor, renomeie `%LOCALAPPDATA%\ConneX\pairing.key` e pareie novamente.
 O botão de firewall também desativa bloqueios locais de entrada UDP associados ao caminho exato de `ConneX-Windows.exe` que abrangem a porta do receptor. O Windows pede confirmação pelo UAC.
+
+## Movimento do controle no emulador (em desenvolvimento)
+
+No Android 12 ou superior, conecte o ConneX e pressione um botão do controle Bluetooth. O app consulta os sensores que o Android expõe para esse controle. A notificação informa se encontrou giroscópio, acelerômetro ou nenhum sensor. A disponibilidade depende do controle, do modo de pareamento e do driver do aparelho. O app não usa o movimento do telefone.
+
+No PC, mantenha o receptor aberto. Nas configurações de movimento do emulador, selecione a fonte **DSU/Cemuhook**, servidor **127.0.0.1**, porta **26760**, primeiro controle (slot 0). Mantenha XInput para botões e analógicos. Se outro servidor já ocupar a porta, o ConneX indica o conflito e os botões continuam funcionando. Para verificar o movimento, incline o controle no teste de movimento do emulador. A tela joy.cpl verifica apenas a entrada Xbox.

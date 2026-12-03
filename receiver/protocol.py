@@ -1,4 +1,5 @@
 """Frames ConneX v1. All integers are big-endian."""
+import math
 import hashlib
 import hmac
 import struct
@@ -40,3 +41,17 @@ def decode(data, key):
     if state[0] & ~BUTTON_MASK:
         return None
     return Frame(kind, client, session, seq, tuple(state))
+
+MOTION = struct.Struct("!4sB8s8sQ6f")
+
+
+def decode_motion(data, key):
+    if len(data) != MOTION.size + TAG_SIZE:
+        return None
+    body = data[:-TAG_SIZE]
+    if not hmac.compare_digest(hmac.digest(key, body, "sha256")[:TAG_SIZE], data[-TAG_SIZE:]):
+        return None
+    magic, kind, client, session, micros, *axes = MOTION.unpack(body)
+    if magic != MAGIC or kind != 5 or not all(math.isfinite(v) and abs(v) < 1e6 for v in axes):
+        return None
+    return client, session, micros, axes

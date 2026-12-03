@@ -36,6 +36,15 @@ final class Wire {
         return buf.array();
     }
 
+    byte[] motion(long client, long session, long micros, float[] axes) {
+        ByteBuffer buf = ByteBuffer.allocate(69);
+        buf.putInt(MAGIC).put((byte)5).putLong(client).putLong(session).putLong(micros);
+        for (float axis : axes) buf.putFloat(axis);
+        mac.update(buf.array(), 0, buf.position());
+        buf.put(mac.doFinal(), 0, 16);
+        return buf.array();
+    }
+
     ByteBuffer reply(byte[] bytes, int length, long client) {
         if (length != SIZE) return null;
         mac.update(bytes, 0, BODY);

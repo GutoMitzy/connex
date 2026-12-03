@@ -50,10 +50,26 @@ final class Link extends Thread {
         notifyAll();
     }
 
+    private float[] motionValues;
+    private long motionTime;
+
+    synchronized void motion(long micros, float[] values) {
+        motionValues = values.clone();
+        motionTime = micros;
+        notifyAll();
+    }
+
+    private synchronized byte[] takeMotion(Wire wire, long client, long session) {
+        if (motionValues == null) return null;
+        byte[] packet = wire.motion(client, session, motionTime, motionValues);
+        motionValues = null;
+        return packet;
+    }
+
     synchronized void finish() { running = false; notifyAll(); }
 
     private synchronized void waitForInput(long millis) throws InterruptedException {
-        if (running && pending.isEmpty() && millis > 0) wait(millis);
+        if (running && pending.isEmpty() && motionValues == null && millis > 0) wait(millis);
     }
 
     private synchronized int[] next(boolean heartbeat) {
@@ -88,6 +104,8 @@ final class Link extends Thread {
                         send(socket, wire.encode(Wire.HELLO, client, 0, 0, Wire.NEUTRAL));
                         lastSend = now;
                     } else if (session != 0) {
+                        byte[] motionPacket = takeMotion(wire, client, session);
+                        if (motionPacket != null) send(socket, motionPacket);
                         if (awaiting == null) {
                             int[] state = next(now-lastSend >= 45);
                             if (state != null) {

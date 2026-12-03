@@ -155,7 +155,7 @@ def main():
 
         def receive():
             try:
-                serve(socks, bridge, halt)
+                serve(socks, bridge, halt, motion=True)
             except Exception as exc:
                 messages.put(f"Receptor interrompido: {exc}")
             finally:
