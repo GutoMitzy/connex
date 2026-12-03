@@ -109,5 +109,4 @@ jobs:
         run: |
           version=$(cat ../VERSION)
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-prototipo$ ]]
-          sha256sum ConneX-Android.apk ConneX-Windows.exe > SHA256SUMS.txt
-          gh release create "$version" ConneX-Android.apk ConneX-Windows.exe SHA256SUMS.txt --repo "$REPO" --target "$TARGET" --prerelease --title "ConneX $version" --notes "Android 8+ e Windows x64. O README contém as instruções de instalação e diagnóstico."
+          gh release create "$version" ConneX-Android.apk ConneX-Windows.exe --repo "$REPO" --target "$TARGET" --prerelease --title "ConneX $version" --notes "Android 8+ e Windows x64. O README contém as instruções de instalação e diagnóstico."
