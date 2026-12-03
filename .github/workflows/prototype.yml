@@ -1,9 +1,11 @@
 name: ConneX
 on:
-  push:
-    branches: [main]
-    paths: [VERSION]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publicar release após os testes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,9 +64,9 @@ jobs:
         run: |
           $sitePackages = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
           $dll = Join-Path $sitePackages 'vgamepad/win/vigem/client/x64/ViGEmClient.dll'
-          python -m PyInstaller --icon dist/branding/connex.ico --onefile --console --name ConneX-Windows --paths . --copy-metadata vgamepad --copy-metadata qrcode --add-binary "${dll};vgamepad/win/vigem/client/x64" windows/ConneX.py
+          python -m PyInstaller --icon dist/branding/connex.ico --add-data "dist/branding/connex.ico;dist/branding" --onefile --windowed --name ConneX-Windows --paths . --copy-metadata vgamepad --copy-metadata qrcode --add-binary "${dll};vgamepad/win/vigem/client/x64" windows/ConneX.py
       - name: Conferir DLL, QR e interface do executável
-        run: .\dist\ConneX-Windows.exe --verificar-pacote
+        run: exit (Start-Process .\dist\ConneX-Windows.exe -ArgumentList '--verificar-pacote' -WindowStyle Hidden -PassThru -Wait).ExitCode
       - name: Testar os executáveis de diagnóstico e simulação juntos
         shell: pwsh
         run: |
@@ -76,8 +78,8 @@ jobs:
               if ($receiver.HasExited -or (Get-Date) -gt $timeout) { throw "O receptor não abriu a porta UDP." }
               Start-Sleep -Milliseconds 250
             }
-            & $exe --simular
-            if ($LASTEXITCODE -ne 0) { throw "Falha na simulação do pacote." }
+            $sim = Start-Process $exe -ArgumentList '--simular' -WindowStyle Hidden -PassThru -Wait
+            if ($sim.ExitCode -ne 0) { throw "Falha na simulação do pacote." }
           } finally {
             if (-not $receiver.HasExited) { taskkill /PID $receiver.Id /T /F }
           }
@@ -87,7 +89,7 @@ jobs:
           path: dist/ConneX-Windows.exe
 
   release:
-    if: github.event_name == 'push'
+    if: inputs.publish
     needs: [android, windows]
     runs-on: ubuntu-latest
     permissions:

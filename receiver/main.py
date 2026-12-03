@@ -1,4 +1,6 @@
 import argparse
+from pathlib import Path
+import sys
 import queue
 import socket
 import threading
@@ -19,19 +21,42 @@ def main():
     root = tk.Tk()
     root.title("ConneX · Receptor Windows")
     panel = ttk.Frame(root, padding=18)
-    panel.grid()
+    icon = Path(__file__).resolve().parents[1] / "dist/branding/connex.ico"
+    if sys.platform == "win32" and icon.is_file():
+        root.iconbitmap(default=str(icon))
+    root.columnconfigure(0, weight=1)
+    root.rowconfigure(0, weight=1)
+    root.minsize(340, 320)
+    panel.grid(sticky="nsew")
+    panel.columnconfigure(0, weight=1)
+    connection = ttk.LabelFrame(panel, text="Conexão", padding=12)
+    connection.columnconfigure(0, weight=1)
+    connection.grid(row=0, column=0, sticky="new")
+    details = ttk.LabelFrame(panel, text="Estado do receptor", padding=12)
+    details.columnconfigure(0, weight=1)
+    details.grid(row=1, column=0, sticky="new", pady=(8, 0))
+    def resize(event):
+        wide = event.width >= 740
+        panel.columnconfigure(1, weight=int(wide))
+        details.grid_configure(row=0 if wide else 1, column=int(wide),
+                               padx=(8 if wide else 0, 0), pady=(0 if wide else 8, 0))
+        for group in (connection, details):
+            for widget in group.winfo_children():
+                if isinstance(widget, ttk.Label):
+                    widget.configure(wraplength=max(200, group.winfo_width()-32))
+    panel.bind("<Configure>", resize)
     status = tk.StringVar(value="Inicializando receptor…")
-    ttk.Label(panel, text="Conectar o celular", font=("Segoe UI", 16)).grid(sticky="w")
-    ttk.Label(panel, text="Selecione o IPv4 da rede usada pelo Android.").grid(sticky="w")
+    ttk.Label(connection, text="Conectar o celular", font=("Segoe UI", 16)).grid(sticky="w")
+    ttk.Label(connection, text="Selecione o IPv4 da rede usada pelo Android.").grid(sticky="w")
     ips = addresses()
     address = tk.StringVar(value=ips[0])
-    chooser = ttk.Combobox(panel, values=ips, textvariable=address, state="readonly", width=35)
+    chooser = ttk.Combobox(connection, values=ips, textvariable=address, state="readonly", width=35)
     chooser.grid(sticky="ew", pady=5)
     key = pairing_key()
-    ttk.Label(panel, text=f"Porta UDP {PORT} · Chave de pareamento").grid(sticky="w")
+    ttk.Label(connection, text=f"Porta UDP {PORT} · Chave de pareamento").grid(sticky="w")
     secret = tk.StringVar()
-    ttk.Entry(panel, textvariable=secret, state="readonly", width=38).grid(sticky="ew")
-    qr = ttk.Label(panel)
+    ttk.Entry(connection, textvariable=secret, state="readonly", width=38).grid(sticky="ew")
+    qr = ttk.Label(connection)
     qr.grid(pady=6)
 
     def show_qr(*_):
@@ -58,11 +83,12 @@ def main():
         else:
             secret.set("")
             qr.grid_remove()
-    ttk.Checkbutton(panel, text="Exibir chave e QR para parear",
+        root.after_idle(lambda: root.minsize(340, panel.winfo_reqheight()))
+    ttk.Checkbutton(connection, text="Exibir chave e QR para parear",
                     variable=pairing_visible, command=toggle_pairing).grid(sticky="w")
     toggle_pairing()
-    ttk.Label(panel, textvariable=status, wraplength=340).grid(sticky="w")
-    stats = ttk.Label(panel)
+    ttk.Label(details, textvariable=status, wraplength=340).grid(sticky="w")
+    stats = ttk.Label(details)
     stats.grid(sticky="w")
     stop = threading.Event()
     messages = queue.Queue()
@@ -77,7 +103,7 @@ def main():
                 mode = "Xbox 360 virtual"
             except Exception as driver_error:
                 mode = f"Diagnóstico · Xbox indisponível ({driver_error})"
-        ttk.Label(panel, text=mode, wraplength=340).grid(sticky="w")
+        ttk.Label(details, text=mode, wraplength=340).grid(sticky="w")
         bridge = Bridge(key, sink, messages.put)
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind(("0.0.0.0", PORT))
