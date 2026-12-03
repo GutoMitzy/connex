@@ -1,0 +1,1 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android" android:canRequestFilterKeyEvents="true" android:canRetrieveWindowContent="false" android:isAccessibilityTool="false" android:description="@string/gamepad_access_description" />

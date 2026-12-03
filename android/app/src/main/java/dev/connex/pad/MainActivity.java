@@ -54,6 +54,16 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         scan.setText("Ler QR Code");
         scan.setOnClickListener(v -> startScan());
         layout.addView(scan);
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            Button background = new Button(this);
+            background.setText("Configurar captura experimental");
+            background.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+                    .setMessage("Ative o serviço ConneX em Acessibilidade. Pressione um botão do controle no ConneX antes de minimizar. Durante a sessão em segundo plano, os eixos dos joysticks deixam de chegar a outros apps. Você pode desativar o serviço a qualquer momento.")
+                    .setPositiveButton("Abrir acessibilidade", (dialog, which) ->
+                            startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                    .setNegativeButton("Cancelar", null).show());
+            layout.addView(background);
+        }
         host = field(layout, "IPv4 do computador", prefs.getString("host", ""));
         secret = field(layout, "Chave do receptor", prefs.getString("key", ""));
         secret.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -269,15 +279,19 @@ public final class MainActivity extends Activity implements InputManager.InputDe
     }
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        SessionService.focused = focused;
         if (!focused) input.clearState();
+        SessionService.focused = focused;
+        GamepadAccess.target = input.descriptor;
+        GamepadAccess.sync();
     }
 
     @Override protected void onPause() {
-        input.clearState();
+        if (!GamepadAccess.armed()) input.clearState();
         ui.removeCallbacks(refresh);
         ((InputManager)getSystemService(Context.INPUT_SERVICE)).unregisterInputDeviceListener(this);
         SessionService.focused = false;
+        GamepadAccess.target = input.descriptor;
+        GamepadAccess.sync();
         super.onPause();
     }
     @Override public void onInputDeviceAdded(int id) {}
