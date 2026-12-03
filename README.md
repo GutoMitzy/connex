@@ -29,7 +29,7 @@ O receptor aplica cada novo estado com `vgamepad`. Após 250 ms sem estado váli
 4. Abra o **ConneX** e pressione um botão. A seção de diagnóstico deve exibir o nome do dispositivo. Teste os botões, o direcional, os analógicos e os gatilhos disponíveis no seu controle. Você já consegue testar essa parte com o receptor fechado.
 5. Marque **Exibir chave e QR para parear** no receptor. Na versão em desenvolvimento, toque em **Ler QR Code** no ConneX, aguarde o leitor do Google Play Services e aponte para o QR do PC. O primeiro uso pode exigir baixar o módulo de leitura. Em celulares sem Google Play Services ou na versão 0.2.1, use a câmera externa ou digite o **IPv4** e a **chave de 32 caracteres** no app. Toque em **Conectar**. O app lembra os dados para a próxima sessão.
 6. Confira **Conectado · RTT … ms** no celular e os valores mudando no receptor. Em `joy.cpl → Propriedades → Testar`, confira novamente botões e eixos e depois abra o jogo. No emulador, selecione o dispositivo Xbox 360/XInput.
-7. Mantenha o ConneX em primeiro plano. Para reduzir o brilho só nesta janela, marque **Usar brilho mínimo durante a transmissão**. A tela continua ligada para o Android entregar os botões e eixos. Ao trocar de app ou bloquear o celular, a transmissão é encerrada. Ao voltar, toque em **Conectar** novamente.
+7. Mantenha o ConneX em primeiro plano. Para apagar fisicamente o painel, siga a seção **Jogar com o painel do celular apagado**. Para reduzir o brilho só nesta janela, marque **Usar brilho mínimo durante a transmissão**. A tela continua ligada para o Android entregar os botões e eixos. Ao trocar de app ou bloquear o celular, a transmissão é encerrada. Ao voltar, toque em **Conectar** novamente.
 
 ## Compilar ou executar pelo código-fonte
 
@@ -37,6 +37,19 @@ O receptor aplica cada novo estado com `vgamepad`. Após 250 ms sem estado váli
 2. Conecte o celular por USB e clique em **Run**.
 3. No PC, instale Python 3.11 x64 e execute `windows\Instalar.cmd`.
 4. Abra `windows\Iniciar.cmd`. Para a saída Xbox, instale o ViGEmBus conforme as instruções acima.
+
+## Jogar com o painel do celular apagado
+
+O receptor pode usar o scrcpy para apagar fisicamente o painel enquanto o Android permanece desbloqueado e o ConneX continua recebendo os eventos do controle. O controle continua pareado ao celular e os comandos chegam ao PC pelo UDP do ConneX.
+
+1. Instale o scrcpy no Windows com `winget install --exact --id Genymobile.scrcpy` e abra um novo terminal. Se usar o ZIP oficial, coloque `Tela-apagada.cmd` ao lado de `scrcpy.exe`.
+2. Autorize o PC nas opções de desenvolvedor do Android. Por USB, ative **Depuração USB**, conecte um cabo de dados e confirme a autorização. Para jogar sem cabo no Android 11 ou superior, ative **Depuração sem fio** na mesma rede e escolha **Parear dispositivo com código**. No PC, execute `adb pair IP:PORTA_DE_PAREAMENTO` e digite o código. Se o celular ainda não aparecer em `adb devices`, use `adb connect IP:PORTA_DE_CONEXAO` com a porta da tela principal de depuração sem fio. Deixe um único dispositivo listado como `device`.
+3. Desbloqueie o telefone, abra o ConneX, toque em **Conectar** e confirme que os botões chegam ao receptor. No Windows, abra `windows\Tela-apagada.cmd`. O painel deve apagar. Mantenha o ConneX em primeiro plano e a sessão do scrcpy aberta. Você pode minimizar a janela do scrcpy.
+4. Para conferir a captura, abra `joy.cpl` → controle Xbox → **Propriedades** → **Testar**. Com o painel apagado, aperte e solte um botão várias vezes e mova os dois analógicos. O contador de pacotes sozinho também avança em repouso e não comprova a captura. Ao terminar, use o botão de energia para reacender o painel e feche o scrcpy.
+
+O botão físico de bloqueio e a troca de aplicativo podem tirar o foco do ConneX e encerrar a sessão. O script requer uma conexão de depuração autorizada enquanto estiver em uso.
+
+[Controle do painel pelo scrcpy](https://github.com/Genymobile/scrcpy/blob/master/doc/device.md#turn-screen-off) · [Pareamento ADB por Wi-Fi](https://developer.android.com/tools/adb#wireless-android11-command-line)
 
 ## Relatar um problema
 
