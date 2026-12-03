@@ -1,0 +1,22 @@
+name: Remover manifestos antigos
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/cleanup-checksums.yml]
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Excluir somente anexos SHA256SUMS.txt e verificar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          query='.[] | .assets[] | select(.name == "SHA256SUMS.txt") | .id'
+          ids=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq "$query")
+          for id in $ids; do gh api --method DELETE "repos/$REPO/releases/assets/$id"; done
+          remaining=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq "$query")
+          test -z "$remaining"
