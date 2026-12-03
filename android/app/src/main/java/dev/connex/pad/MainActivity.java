@@ -54,10 +54,6 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         TextView title = label(layout, "ConneX");
         title.setTextSize(30);
         label(layout, "Pareie o controle no Bluetooth do Android. Leia o QR do receptor ou preencha os campos.");
-        Button wifi = new Button(this);
-        wifi.setText("Selecionar rede Wi-Fi");
-        wifi.setOnClickListener(v -> startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)));
-        layout.addView(wifi);
         Button scan = new Button(this);
         scan.setText("Ler QR Code");
         scan.setOnClickListener(v -> startScan());
@@ -76,6 +72,14 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         toggle = new Button(this);
         toggle.setText("Conectar");
         layout.addView(toggle);
+        CheckBox dim = new CheckBox(this);
+        dim.setText("Usar brilho mínimo durante a transmissão");
+        dim.setChecked(prefs.getBoolean("dim", false));
+        dim.setOnCheckedChangeListener((box, checked) -> {
+            prefs.edit().putBoolean("dim", checked).apply();
+            updateBrightness();
+        });
+        layout.addView(dim);
         network = label(layout, "Desconectado");
         diagnostic = label(layout, "");
         diagnostic.setTextIsSelectable(false);
@@ -196,6 +200,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         toggle.setText("Desconectar");
         host.setEnabled(false);
         secret.setEnabled(false);
+        updateBrightness();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
@@ -230,8 +235,15 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         return true;
     }
 
+    private void updateBrightness() {
+        WindowManager.LayoutParams params = getWindow().getAttributes();
+        params.screenBrightness = link != null && prefs.getBoolean("dim", false) ? 0.01f : -1f;
+        getWindow().setAttributes(params);
+    }
+
     private void disconnect() {
         if (link != null) { link.finish(); link = null; }
+        updateBrightness();
         toggle.setText("Conectar");
         network.setText("Desconectado");
         host.setEnabled(true);
@@ -241,7 +253,11 @@ public final class MainActivity extends Activity implements InputManager.InputDe
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
-            if (link != null) network.setText(link.status);
+            if (link != null) {
+                String message = link.status;
+                if (!link.isAlive()) disconnect();
+                network.setText(message);
+            }
             StringBuilder buttons = new StringBuilder();
             int[] bits = {4096,8192,16384,32768,256,512,16,32,64,128,1,2,4,8};
             String[] names = {"A","B","X","Y","LB","RB","Start","Back","L3","R3","↑","↓","←","→"};
@@ -330,26 +346,35 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         return true;
     }
 
-    private int axis(MotionEvent e, int primary, int fallback, boolean invert, boolean trigger) {
+    private int axis(MotionEvent e, int history, int primary, int fallback, boolean invert, boolean trigger) {
         InputDevice d = e.getDevice();
         InputDevice.MotionRange r = d.getMotionRange(primary, e.getSource());
         if (r == null && fallback >= 0) r = d.getMotionRange(fallback, e.getSource());
         if (r == null) return 0;
-        float value = e.getAxisValue(r.getAxis());
+        float value = sample(e, history, r.getAxis());
         return trigger ? Mapping.trigger(value, r.getMin(), r.getMax()) : Mapping.stick(value, r.getMin(), r.getMax(), r.getFlat(), invert);
     }
 
     @Override public boolean onGenericMotionEvent(MotionEvent e) {
         if (e.getAction() != MotionEvent.ACTION_MOVE || !e.isFromSource(InputDevice.SOURCE_JOYSTICK) || !select(e.getDevice()))
             return super.onGenericMotionEvent(e);
-        state[1] = axis(e, MotionEvent.AXIS_X, -1, false, false);
-        state[2] = axis(e, MotionEvent.AXIS_Y, -1, true, false);
-        state[3] = axis(e, MotionEvent.AXIS_Z, MotionEvent.AXIS_RX, false, false);
-        state[4] = axis(e, MotionEvent.AXIS_RZ, MotionEvent.AXIS_RY, true, false);
-        analogLt = axis(e, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE, false, true);
-        analogRt = axis(e, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS, false, true);
-        hat = Mapping.hat(e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
-        publish();
+        for (int i = 0; i < e.getHistorySize(); i++) publishMotion(e, i);
+        publishMotion(e, -1);
         return true;
+    }
+
+    private static float sample(MotionEvent e, int history, int axis) {
+        return history < 0 ? e.getAxisValue(axis) : e.getHistoricalAxisValue(axis, history);
+    }
+
+    private void publishMotion(MotionEvent e, int history) {
+        state[1] = axis(e, history, MotionEvent.AXIS_X, -1, false, false);
+        state[2] = axis(e, history, MotionEvent.AXIS_Y, -1, true, false);
+        state[3] = axis(e, history, MotionEvent.AXIS_Z, MotionEvent.AXIS_RX, false, false);
+        state[4] = axis(e, history, MotionEvent.AXIS_RZ, MotionEvent.AXIS_RY, true, false);
+        analogLt = axis(e, history, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE, false, true);
+        analogRt = axis(e, history, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS, false, true);
+        hat = Mapping.hat(sample(e, history, MotionEvent.AXIS_HAT_X), sample(e, history, MotionEvent.AXIS_HAT_Y));
+        publish();
     }
 }

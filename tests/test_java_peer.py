@@ -6,7 +6,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from receiver.protocol import NEUTRAL, INPUT, decode
+from receiver.protocol import NEUTRAL, INPUT, HELLO, decode
 from receiver.server import Bridge, serve
 from receiver.settings import network_choices
 
@@ -17,6 +17,9 @@ JAVA = ROOT / "android/app/src/main/java/dev/connex/pad"
 class LossyBridge(Bridge):
     def receive(self, data, peer, now):
         frame = decode(data, self.key)
+        if frame and frame.kind == HELLO and not getattr(self, "lost_hello", False):
+            self.lost_hello = True
+            return None
         if frame and frame.kind == INPUT and frame.sequence == 3 and not getattr(self, "lost", False):
             self.lost = True
             return None
