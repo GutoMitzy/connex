@@ -45,6 +45,16 @@ class BridgeTests(unittest.TestCase):
         self.bridge.receive(self.packet(3, NEUTRAL), PEER, .09)
         self.assertEqual(self.states, [PRESSED, NEUTRAL])
 
+    def test_short_gap_preserves_session_and_duplicate_does_not_press_again(self):
+        self.bridge.receive(self.packet(1), PEER, .01)
+        self.bridge.expire(.30)
+        self.assertIsNotNone(self.bridge.receive(self.packet(1), PEER, .31))
+        self.assertEqual(self.states, [PRESSED, NEUTRAL])
+        self.assertIsNotNone(self.bridge.receive(self.packet(2), PEER, .32))
+        self.assertEqual(self.states, [PRESSED, NEUTRAL, PRESSED])
+        self.bridge.expire(2.33)
+        self.assertIsNone(self.bridge.owner)
+
     def test_timeout_reconnect_and_old_frame(self):
         self.bridge.receive(self.packet(1), PEER, .01)
         self.assertIsNone(self.bridge.receive(self.hello, ("127.0.0.1", 3), .12))
