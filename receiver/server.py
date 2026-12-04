@@ -20,6 +20,7 @@ class Bridge:
         self.sequence = 0
         self.motion_server = None
         self.motion_time = 0
+        self.interrupted = False
         self.last_seen = 0.
         self.state = NEUTRAL
         self.received = self.missing = 0
@@ -32,10 +33,13 @@ class Bridge:
 
     def expire(self, now):
         if self.owner is not None and now - self.last_seen >= TIMEOUT:
+            if not self.interrupted:
+                self.log(f"Sem entrada nova por {(now - self.last_seen)*1000:.0f} ms. Controle em repouso.")
+                self.interrupted = True
             self.change(NEUTRAL)
         if self.owner is not None and now - self.last_seen >= 2.0:
             self.owner = None
-            self.log("Sinal interrompido. Controle em repouso.")
+            self.log(f"Sessão expirada. Entradas={self.received}, lacunas={self.missing}, recusados acumulados={self.rejected}.")
 
     def receive(self, data, peer, now):
         self.expire(now)
@@ -55,6 +59,7 @@ class Bridge:
             return
         if frame.kind == HELLO and frame.session == ZERO and frame.sequence == 0:
             if self.owner is None or (peer == self.owner and frame.client == self.client and now - self.last_seen >= TIMEOUT):
+                self.interrupted = False
                 self.motion_time = 0
                 self.owner, self.client = peer, frame.client
                 self.session = secrets.token_bytes(8)
@@ -71,6 +76,9 @@ class Bridge:
             if self.received and frame.state == self.last_input:
                 return Frame(ACK, self.client, self.session, self.sequence).encode(self.key)
             return
+        if self.interrupted:
+            self.log(f"Entrada retomada após {(now - self.last_seen)*1000:.0f} ms na mesma sessão.")
+            self.interrupted = False
         self.last_input = frame.state
         self.change(frame.state)
         if not self.received:

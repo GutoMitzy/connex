@@ -1,3 +1,8 @@
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+from tkinter import filedialog
+import webbrowser
 import argparse
 import queue
 import socket
@@ -131,6 +136,31 @@ def main():
     hint = tk.StringVar()
     ttk.Label(details, textvariable=hint, wraplength=340).grid(sticky="w", pady=(4, 0))
     stop = threading.Event()
+    history = deque(maxlen=5000)
+    def timestamp():
+        return datetime.now().astimezone().isoformat(timespec="milliseconds")
+
+    def record_status(*_):
+        history.append(f"{timestamp()} {status.get()}")
+
+    status.trace_add("write", record_status)
+    def export_log():
+        target = filedialog.asksaveasfilename(parent=root, title="Exportar diagnóstico",
+                    defaultextension=".txt", initialfile="ConneX-diagnostico.txt",
+                    filetypes=[("Texto", "*.txt")])
+        if not target:
+            return
+        lines = list(history)
+        if bridge:
+            lines.append(f"{timestamp()} UDP total={bridge.datagrams} recusados={bridge.rejected} "
+                         f"entradas_na_sessão={bridge.received} lacunas_na_sessão={bridge.missing}")
+        try:
+            Path(target).write_text("\n".join(lines) + "\n", encoding="utf-8-sig")
+            status.set("Diagnóstico exportado.")
+        except OSError as exc:
+            status.set(f"Falha ao exportar diagnóstico: {exc}")
+
+    ttk.Button(details, text="Exportar logs (.txt)", command=export_log).grid(sticky="w")
     messages = queue.Queue()
     actions = queue.Queue()
     bridge = None
@@ -198,6 +228,7 @@ def main():
         firewall_button = ttk.Button(details, text="Liberar a porta UDP no Firewall.", command=configure_firewall)
         firewall_button.grid(sticky="w", pady=(8, 0))
 
+    private_release = False
     pending = None
     if sys.platform == "win32" and getattr(sys, "frozen", False):
         from . import update
@@ -207,12 +238,19 @@ def main():
             def fetch():
                 try:
                     actions.put(("update", update.download(), None))
+                except update.HTTPError as error:
+                    if error.code == 404:
+                        actions.put("private_release")
+                    else:
+                        actions.put(("update", None, str(error)))
                 except Exception as error:
                     actions.put(("update", None, str(error)))
             threading.Thread(target=fetch, daemon=True).start()
 
         def update_click():
-            if pending is None:
+            if private_release:
+                webbrowser.open("https://github.com/GutoMitzy/connex/releases")
+            elif pending is None:
                 check_release()
             elif bridge and bridge.owner:
                 status.set("Encerre a conexão do controle para instalar a atualização.")
@@ -255,7 +293,7 @@ def main():
         return "Celular encontrado. Aguardando as entradas do controle."
 
     def refresh():
-        nonlocal pending
+        nonlocal pending, private_release
         while True:
             try:
                 status.set(messages.get_nowait())
@@ -266,7 +304,12 @@ def main():
                 action = actions.get_nowait()
             except queue.Empty:
                 break
-            if isinstance(action, tuple) and action[0] == "update":
+            if action == "private_release":
+                private_release = True
+                update_button.state(["!disabled"])
+                update_button.configure(text="Abrir releases no GitHub")
+                status.set("Releases sem acesso público. Entre no GitHub pelo navegador para verificar a versão.")
+            elif isinstance(action, tuple) and action[0] == "update":
                 _, pending, error = action
                 update_button.state(["!disabled"])
                 update_button.configure(text=("Instalar " + pending[1]) if pending else

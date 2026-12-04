@@ -59,7 +59,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             Button background = new Button(this);
             background.setText("Configurar captura experimental");
             background.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-                    .setMessage("Ative o serviço ConneX em Acessibilidade. Pressione um botão do controle no ConneX antes de minimizar. Durante a sessão em segundo plano, os eixos dos joysticks deixam de chegar a outros apps. Você pode desativar o serviço a qualquer momento.")
+                    .setMessage("A captura em segundo plano é opcional. Se o Android indicar configuração restrita, mantenha a proteção ativa e use o controle com o ConneX aberto em primeiro plano. Pressione um botão do controle no ConneX antes de minimizar. Durante a sessão em segundo plano, os eixos dos joysticks deixam de chegar a outros apps. Você pode desativar o serviço a qualquer momento.")
                     .setPositiveButton("Abrir acessibilidade", (dialog, which) ->
                             startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                     .setNegativeButton("Cancelar", null).show());

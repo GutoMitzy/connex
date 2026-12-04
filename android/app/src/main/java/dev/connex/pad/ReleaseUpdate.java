@@ -15,6 +15,7 @@ import java.util.Scanner;
 final class ReleaseUpdate {
     private final Activity activity;
     private final Button button;
+    private boolean privateRelease;
     private File ready;
     private static final String NAME = "ConneX-Android.apk";
     private static final String REPO = "GutoMitzy/connex";
@@ -23,7 +24,7 @@ final class ReleaseUpdate {
         this.activity = activity;
         button = new Button(activity);
         layout.addView(button);
-        button.setOnClickListener(v -> { if (ready == null) check(); else install(); });
+        button.setOnClickListener(v -> { if (privateRelease) activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + REPO + "/releases"))); else if (ready == null) check(); else install(); });
         check();
     }
 
@@ -32,8 +33,14 @@ final class ReleaseUpdate {
         c.setConnectTimeout(10000);
         c.setReadTimeout(30000);
         c.setRequestProperty("User-Agent", "ConneX");
+        if (url.startsWith("https://api.github.com/") && ((HttpURLConnection)c).getResponseCode() == 404) {
+            ((HttpURLConnection)c).disconnect();
+            throw new PrivateReleases();
+        }
         return c.getInputStream();
     }
+
+    private static final class PrivateReleases extends IOException {}
 
     private static int compare(String a, String b) {
         String[] x = a.split("\\."), y = b.split("\\.");
@@ -92,7 +99,10 @@ final class ReleaseUpdate {
                     } finally { if (result == null) file.delete(); }
                 }
                 message = result == null ? "Versão atual · verificar novamente" : "Instalar ConneX " + best;
-            } catch (Exception e) { message = "Falha na atualização · tentar novamente"; }
+            } catch (PrivateReleases e) {
+                activity.runOnUiThread(() -> { privateRelease = true; button.setText("Abrir releases · entrar no GitHub"); button.setEnabled(true); });
+                return;
+            } catch (Exception e) { message = "Tentar novamente · " + e.getClass().getSimpleName() + ": " + e.getLocalizedMessage(); }
             final String label = message;
             final File apk = result;
             activity.runOnUiThread(() -> { ready = apk; button.setText(label); button.setEnabled(true); });
