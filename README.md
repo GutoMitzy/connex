@@ -4,7 +4,7 @@
 
 Use no PC um controle Bluetooth que o Android reconheça como gamepad ou joystick. Os botões e eixos disponíveis dependem do modelo e do mapeamento que o Android fornece. O Android recebe os botões e analógicos e os envia por UDP ao receptor Windows na mesma rede. O jogo enxerga um controle Xbox 360 virtual.
 
-**[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases/tag/v0.2.8-prototipo)**
+**[Baixar o protótipo para Android e Windows](https://github.com/GutoMitzy/connex/releases)**
 
 ## Como a transmissão funciona
 
