@@ -1,7 +1,7 @@
 from collections import deque
 from datetime import datetime
 from pathlib import Path
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 import webbrowser
 import argparse
 import queue
@@ -16,7 +16,7 @@ from . import shell
 from .gamepad import Xbox
 from .protocol import PORT
 from .server import Bridge, serve
-from .settings import network_choices, pairing_key
+from .settings import auto_pairing_enabled, network_choices, pairing_key, recreate_pairing_key, set_auto_pairing
 
 
 def open_sockets(ip):
@@ -96,7 +96,10 @@ def main():
     address = tk.StringVar(value=ips[0])
     chooser = ttk.Combobox(connection, values=ips, textvariable=address, state="readonly", width=35)
     chooser.grid(sticky="ew", pady=5)
-    key = pairing_key()
+    rotate = threading.Event()
+    if auto_pairing_enabled():
+        rotate.set()
+    key = recreate_pairing_key() if rotate.is_set() else pairing_key()
     ttk.Label(connection, text=f"Porta UDP {PORT} · Chave de pareamento").grid(sticky="w")
     secret = tk.StringVar()
     ttk.Entry(connection, textvariable=secret, state="readonly", width=38).grid(sticky="ew")
@@ -195,6 +198,48 @@ def main():
         listener["worker"].start()
         status.set(f"{mode} · escutando em {ip}:{PORT}, aguardando o celular.")
 
+    def next_key():
+        if not rotate.is_set():
+            return bridge.key
+        new_key = recreate_pairing_key()
+        actions.put("pairing_changed")
+        return new_key
+
+    def manual_rotation():
+        nonlocal key, bridge
+        if bridge is None:
+            return
+        if bridge.owner and not messagebox.askyesno("Recriar chave", "Encerrar a sessão atual e recriar a chave?", parent=root):
+            return
+        stop_listening()
+        try:
+            key = recreate_pairing_key()
+            bridge = Bridge(key, sink, messages.put, next_key)
+            toggle_pairing()
+        except OSError as exc:
+            status.set(f"Falha ao gravar a chave: {exc}")
+            messages.put(status.get())
+        finally:
+            start_listening()
+
+    automatic = tk.BooleanVar(value=rotate.is_set())
+    def change_rotation():
+        enabled = automatic.get()
+        try:
+            set_auto_pairing(enabled)
+        except OSError as exc:
+            automatic.set(rotate.is_set())
+            status.set(f"Falha ao salvar preferência: {exc}")
+            return
+        if enabled:
+            rotate.set()
+        else:
+            rotate.clear()
+
+    ttk.Button(connection, text="Recriar chave", command=manual_rotation).grid(sticky="w")
+    ttk.Checkbutton(connection, text="Sempre recriar chave em novas conexões",
+                    variable=automatic, command=change_rotation).grid(sticky="w")
+
     def select_address(*_):
         show_qr()
         if bridge:
@@ -210,7 +255,7 @@ def main():
             except Exception as driver_error:
                 mode = f"Diagnóstico · Xbox indisponível ({driver_error})"
         ttk.Label(details, text=mode, wraplength=340).grid(sticky="w")
-        bridge = Bridge(key, sink, messages.put)
+        bridge = Bridge(key, sink, messages.put, next_key)
         start_listening()
     except Exception as exc:
         status.set(f"Falha ao iniciar: {exc}. Verifique o ViGEmBus, as dependências e a porta UDP.")
@@ -293,7 +338,7 @@ def main():
         return "Celular encontrado. Aguardando as entradas do controle."
 
     def refresh():
-        nonlocal pending, private_release
+        nonlocal key, pending, private_release
         while True:
             try:
                 status.set(messages.get_nowait())
@@ -304,7 +349,11 @@ def main():
                 action = actions.get_nowait()
             except queue.Empty:
                 break
-            if action == "private_release":
+            if action == "pairing_changed":
+                key = bridge.key
+                toggle_pairing()
+                status.set("Chave recriada. Leia o novo QR para conectar.")
+            elif action == "private_release":
                 private_release = True
                 update_button.state(["!disabled"])
                 update_button.configure(text="Abrir releases no GitHub")

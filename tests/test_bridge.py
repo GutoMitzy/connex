@@ -22,6 +22,18 @@ class BridgeTests(unittest.TestCase):
     def packet(self, seq, state=PRESSED):
         return Frame(INPUT, CLIENT, self.grant.session, seq, state).encode(KEY)
 
+    def test_rotate_only_after_session_expires(self):
+        new_key = bytes(reversed(KEY))
+        self.bridge.next_pairing_key = Mock(return_value=new_key)
+        self.bridge.receive(self.packet(1), PEER, .1)
+        self.bridge.expire(.5)
+        self.bridge.next_pairing_key.assert_not_called()
+        self.assertIsNotNone(self.bridge.receive(self.packet(2), PEER, .6))
+        self.assertIsNone(self.bridge.receive(self.hello, PEER, 2.7))
+        hello = Frame(HELLO, CLIENT).encode(new_key)
+        self.assertEqual(decode(self.bridge.receive(hello, PEER, 2.8), new_key).kind, GRANT)
+        self.bridge.next_pairing_key.assert_called_once_with()
+
     def test_authentication_and_malformed(self):
         raw = self.packet(1)
         for data in (raw[:-1], raw+b"!", bytes(len(raw)), raw[:-1]+bytes([raw[-1]^1]),
