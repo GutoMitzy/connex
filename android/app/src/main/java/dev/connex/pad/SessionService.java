@@ -36,7 +36,6 @@ public final class SessionService extends Service {
         if (link != null) {
             link.finish();
             link = null;
-            GamepadAccess.sync();
         }
         context.stopService(new Intent(context, SessionService.class));
     }
@@ -61,7 +60,6 @@ public final class SessionService extends Service {
     }
 
     private String captureStatus() {
-        if (GamepadAccess.armed()) return GamepadAccess.status();
         return focused ? "Controle disponível na janela do ConneX." : "Captura pausada. Abra o ConneX para enviar comandos.";
     }
 
@@ -80,7 +78,6 @@ public final class SessionService extends Service {
             else {
                 failure = owned.status;
                 link = null;
-            GamepadAccess.sync();
                 stopSelf();
             }
         }
@@ -100,7 +97,6 @@ public final class SessionService extends Service {
         if (owned != null && owned == link) {
             owned.finish();
             link = null;
-            GamepadAccess.sync();
         }
         motion.close();
         stopForeground(STOP_FOREGROUND_REMOVE);
