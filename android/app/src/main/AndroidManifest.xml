@@ -12,10 +12,6 @@
     <application android:icon="@drawable/connex_launcher" android:label="ConneX" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
         <service android:name=".SessionService" android:exported="false" android:foregroundServiceType="connectedDevice" />
-        <service android:name=".GamepadAccess" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="ConneX · controle em segundo plano">
-            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/gamepad_access" />
-        </service>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
         </provider>

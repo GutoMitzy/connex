@@ -1,5 +1,7 @@
 name: ConneX
 on:
+  push:
+    branches: ['release/v0.2.8-prototipo']
   workflow_dispatch:
     inputs:
       publish:
@@ -38,6 +40,11 @@ jobs:
           SIGNING: ${{ secrets.CONNEX_ANDROID_SIGNING }}
         run: |
           python .github/sign_apk.py
+          apkanalyzer manifest print ConneX-Android.apk > "$RUNNER_TEMP/manifest.xml"
+          if grep -Eq 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService' "$RUNNER_TEMP/manifest.xml"; then
+            echo "Serviço de acessibilidade inesperado no APK"
+            exit 1
+          fi
           test "$(apkanalyzer manifest debuggable ConneX-Android.apk)" = false
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose ConneX-Android.apk
       - uses: actions/upload-artifact@v4
@@ -96,7 +103,7 @@ jobs:
           path: dist/ConneX-Windows.exe
 
   release:
-    if: inputs.publish
+    if: inputs.publish || github.event_name == 'push'
     needs: [android, windows]
     runs-on: ubuntu-latest
     permissions:

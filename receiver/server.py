@@ -11,8 +11,9 @@ TIMEOUT = 0.250
 
 
 class Bridge:
-    def __init__(self, key, apply, log=print):
+    def __init__(self, key, apply, log=print, next_pairing_key=None):
         self.key = key
+        self.next_pairing_key = next_pairing_key
         self.apply = apply
         self.log = log
         self.owner = None
@@ -38,6 +39,8 @@ class Bridge:
                 self.interrupted = True
             self.change(NEUTRAL)
         if self.owner is not None and now - self.last_seen >= 2.0:
+            if self.next_pairing_key is not None:
+                self.key = self.next_pairing_key()
             self.owner = None
             self.log(f"Sessão expirada. Entradas={self.received}, lacunas={self.missing}, recusados acumulados={self.rejected}.")
 
