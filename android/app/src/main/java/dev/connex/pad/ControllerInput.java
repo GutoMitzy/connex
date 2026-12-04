@@ -13,6 +13,8 @@ final class ControllerInput {
     String descriptor;
     String requiredDescriptor;
 
+    boolean selected(int id) { return deviceId == id; }
+
     void removed(int id) {
         if (deviceId == id) {
             clearState();
@@ -29,6 +31,7 @@ final class ControllerInput {
     private boolean select(InputDevice device) {
         if (device == null || device.isVirtual() || (!device.supportsSource(InputDevice.SOURCE_GAMEPAD)
                 && !device.supportsSource(InputDevice.SOURCE_JOYSTICK))) return false;
+        if (requiredDescriptor != null && deviceId != -1 && !requiredDescriptor.equals(descriptor)) { clearState(); deviceId = -1; }
         if (deviceId >= 0 && InputDevice.getDevice(deviceId) == null) { clearState(); deviceId = -1; }
         if (requiredDescriptor != null && !requiredDescriptor.equals(device.getDescriptor())) return false;
         if (deviceId == -1) {

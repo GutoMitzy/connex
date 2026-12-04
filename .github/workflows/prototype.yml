@@ -34,8 +34,10 @@ jobs:
         working-directory: android
         run: bash gradlew --no-daemon assemblePrototype
       - name: Verificar assinatura e preparar APK
+        env:
+          SIGNING: ${{ secrets.CONNEX_ANDROID_SIGNING }}
         run: |
-          cp android/app/build/outputs/apk/prototype/app-prototype.apk ConneX-Android.apk
+          python .github/sign_apk.py
           test "$(apkanalyzer manifest debuggable ConneX-Android.apk)" = false
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose ConneX-Android.apk
       - uses: actions/upload-artifact@v4
@@ -69,7 +71,7 @@ jobs:
         run: |
           $sitePackages = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
           $dll = Join-Path $sitePackages 'vgamepad/win/vigem/client/x64/ViGEmClient.dll'
-          python -m PyInstaller --icon dist/branding/connex.ico --add-data "dist/branding/connex.ico;dist/branding" --onefile --windowed --name ConneX-Windows --paths . --copy-metadata vgamepad --copy-metadata qrcode --add-binary "${dll};vgamepad/win/vigem/client/x64" windows/ConneX.py
+          python -m PyInstaller --add-data "VERSION;." --icon dist/branding/connex.ico --add-data "dist/branding/connex.ico;dist/branding" --onefile --windowed --name ConneX-Windows --paths . --copy-metadata vgamepad --copy-metadata qrcode --add-binary "${dll};vgamepad/win/vigem/client/x64" windows/ConneX.py
       - name: Conferir DLL, QR e interface do executável
         run: exit (Start-Process .\dist\ConneX-Windows.exe -ArgumentList '--verificar-pacote' -WindowStyle Hidden -PassThru -Wait).ExitCode
       - name: Testar os executáveis de diagnóstico e simulação juntos
