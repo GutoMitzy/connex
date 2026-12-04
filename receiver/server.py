@@ -33,6 +33,7 @@ class Bridge:
     def expire(self, now):
         if self.owner is not None and now - self.last_seen >= TIMEOUT:
             self.change(NEUTRAL)
+        if self.owner is not None and now - self.last_seen >= 2.0:
             self.owner = None
             self.log("Sinal interrompido. Controle em repouso.")
 
@@ -43,7 +44,7 @@ class Bridge:
             sample = decode_motion(data, self.key)
             if sample is None:
                 self.rejected += 1
-            elif peer == self.owner and sample[:2] == (self.client, self.session) and sample[2] > self.motion_time:
+            elif now - self.last_seen < TIMEOUT and peer == self.owner and sample[:2] == (self.client, self.session) and sample[2] > self.motion_time:
                 self.motion_time = sample[2]
                 if self.motion_server:
                     self.motion_server.publish(sample[2], sample[3], now)
@@ -53,7 +54,7 @@ class Bridge:
             self.rejected += 1
             return
         if frame.kind == HELLO and frame.session == ZERO and frame.sequence == 0:
-            if self.owner is None:
+            if self.owner is None or (peer == self.owner and frame.client == self.client and now - self.last_seen >= TIMEOUT):
                 self.motion_time = 0
                 self.owner, self.client = peer, frame.client
                 self.session = secrets.token_bytes(8)
@@ -67,9 +68,10 @@ class Bridge:
                 or frame.session != self.session or frame.sequence < self.sequence):
             return
         if frame.sequence == self.sequence:
-            if self.received and frame.state == self.state:
+            if self.received and frame.state == self.last_input:
                 return Frame(ACK, self.client, self.session, self.sequence).encode(self.key)
             return
+        self.last_input = frame.state
         self.change(frame.state)
         if not self.received:
             self.log(f"Recebendo de {peer[0]}.")

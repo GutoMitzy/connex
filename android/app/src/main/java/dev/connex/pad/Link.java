@@ -91,9 +91,10 @@ final class Link extends Thread {
             long[] times = new long[256];
             byte[] buffer = new byte[1024];
             DatagramPacket incoming = new DatagramPacket(buffer, buffer.length);
+            long previousSession = 0;
             while (running) {
                 long now = ms();
-                if (session != 0 && now-lastReply >= 500) {
+                if (session != 0 && now-lastReply >= 1500) {
                     session = 0;
                     status = "Sem confirmação. Reconectando…";
                 }
@@ -138,7 +139,8 @@ final class Link extends Thread {
                     long id = reply.getLong(13);
                     if (kind == Wire.GRANT && session == 0 && id != 0) {
                         session = id;
-                        seq = 0;
+                        if (previousSession != id) seq = 0;
+                        previousSession = id;
                         awaiting = null;
                         lastReply = ms();
                         keepLatest();

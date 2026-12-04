@@ -198,6 +198,36 @@ def main():
         firewall_button = ttk.Button(details, text="Liberar a porta UDP no Firewall.", command=configure_firewall)
         firewall_button.grid(sticky="w", pady=(8, 0))
 
+    pending = None
+    if sys.platform == "win32" and getattr(sys, "frozen", False):
+        from . import update
+
+        def check_release():
+            update_button.state(["disabled"])
+            def fetch():
+                try:
+                    actions.put(("update", update.download(), None))
+                except Exception as error:
+                    actions.put(("update", None, str(error)))
+            threading.Thread(target=fetch, daemon=True).start()
+
+        def update_click():
+            if pending is None:
+                check_release()
+            elif bridge and bridge.owner:
+                status.set("Encerre a conexão do controle para instalar a atualização.")
+            else:
+                try:
+                    update.install(pending[0])
+                except OSError as error:
+                    status.set(str(error))
+                    return
+                close()
+
+        update_button = ttk.Button(details, text="Verificar atualizações", command=update_click)
+        update_button.grid(sticky="w")
+        root.after(100, check_release)
+
     tray = shell.Tray("ConneX", lambda: actions.put("show"), lambda: actions.put("quit"))
     def to_tray():
         if root.state() == "iconic" and tray.show():
@@ -225,6 +255,7 @@ def main():
         return "Celular encontrado. Aguardando as entradas do controle."
 
     def refresh():
+        nonlocal pending
         while True:
             try:
                 status.set(messages.get_nowait())
@@ -235,7 +266,14 @@ def main():
                 action = actions.get_nowait()
             except queue.Empty:
                 break
-            if action == "firewall_done":
+            if isinstance(action, tuple) and action[0] == "update":
+                _, pending, error = action
+                update_button.state(["!disabled"])
+                update_button.configure(text=("Instalar " + pending[1]) if pending else
+                                        ("Falha · verificar novamente" if error else "Versão atual · verificar novamente"))
+                if error:
+                    status.set("Falha ao verificar atualização: " + error)
+            elif action == "firewall_done":
                 firewall_button.state(["!disabled"])
             elif action == "show":
                 restore()

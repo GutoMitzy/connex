@@ -54,6 +54,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         scan.setText("Ler QR Code");
         scan.setOnClickListener(v -> startScan());
         layout.addView(scan);
+        new ReleaseUpdate(this, layout);
         if (android.os.Build.VERSION.SDK_INT >= 34) {
             Button background = new Button(this);
             background.setText("Configurar captura experimental");
