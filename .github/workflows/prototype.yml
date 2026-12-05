@@ -1,7 +1,7 @@
 name: ConneX
 on:
   push:
-    branches: ['release/v0.2.8-prototipo']
+    branches: ['release/v0.2.9-prototipo']
   workflow_dispatch:
     inputs:
       publish:
