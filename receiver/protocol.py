@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 MAGIC = b"CNX1"
 HELLO, GRANT, INPUT, ACK = range(1, 5)
+DISCONNECT = 6
 PORT = 28761
 FRAME = struct.Struct("!4sB8s8sQHhhhhBB")
 TAG_SIZE = 16
@@ -36,7 +37,7 @@ def decode(data, key):
     if not hmac.compare_digest(hmac.digest(key, body, "sha256")[:TAG_SIZE], tag):
         return None
     magic, kind, client, session, seq, *state = FRAME.unpack(body)
-    if magic != MAGIC or kind not in (HELLO, GRANT, INPUT, ACK):
+    if magic != MAGIC or kind not in (HELLO, GRANT, INPUT, ACK, DISCONNECT):
         return None
     if state[0] & ~BUTTON_MASK:
         return None

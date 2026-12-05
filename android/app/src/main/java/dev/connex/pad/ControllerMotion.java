@@ -20,6 +20,20 @@ final class ControllerMotion implements SensorEventListener {
 
     void refresh() {
         if (Build.VERSION.SDK_INT < 31) { status = "requer Android 12"; return; }
+        if (selectedId == -1) {
+            InputDevice candidate = null;
+            for (int id : InputDevice.getDeviceIds()) {
+                InputDevice pad = InputDevice.getDevice(id);
+                if (pad == null || pad.isVirtual() || !(pad.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                        || pad.supportsSource(InputDevice.SOURCE_JOYSTICK))) continue;
+                if (candidate != null) { candidate = null; break; }
+                candidate = pad;
+            }
+            if (candidate != null) {
+                selectedId = candidate.getId();
+                selectedDescriptor = candidate.getDescriptor();
+            }
+        }
         InputDevice device = InputDevice.getDevice(selectedId);
         if (device == null || !device.getDescriptor().equals(selectedDescriptor)) {
             close();
@@ -50,10 +64,10 @@ final class ControllerMotion implements SensorEventListener {
 
     @Override public void onSensorChanged(SensorEvent event) {
         if (SessionService.link == null || attached != selectedId || event.values.length < 3) return;
-        if (event.sensor != gyro && event.sensor != accel) return;
-        boolean angular = event.sensor == gyro;
+        boolean angular = event.sensor.getType() == Sensor.TYPE_GYROSCOPE;
+        if (!angular && event.sensor.getType() != Sensor.TYPE_ACCELEROMETER) return;
         System.arraycopy(event.values, 0, sample, angular ? 3 : 0, 3);
-        if (!angular || accel == null) {
+        {
             SessionService.link.motion(event.timestamp / 1000, sample);
             status = gyro == null ? "acelerômetro" : accel == null ? "giroscópio" : "giroscópio e aceleração";
         }

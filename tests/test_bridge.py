@@ -22,6 +22,15 @@ class BridgeTests(unittest.TestCase):
     def packet(self, seq, state=PRESSED):
         return Frame(INPUT, CLIENT, self.grant.session, seq, state).encode(KEY)
 
+    def test_disconnect_rotates_before_next_hello(self):
+        replacement = bytes(reversed(KEY))
+        self.bridge.next_pairing_key = lambda: replacement
+        goodbye = Frame(DISCONNECT, CLIENT, self.grant.session, 1).encode(KEY)
+        self.bridge.receive(goodbye, PEER, .01)
+        self.assertIsNone(self.bridge.receive(self.hello, PEER, .02))
+        hello = Frame(HELLO, CLIENT).encode(replacement)
+        self.assertEqual(decode(self.bridge.receive(hello, PEER, .03), replacement).kind, GRANT)
+
     def test_rotate_only_after_session_expires(self):
         new_key = bytes(reversed(KEY))
         self.bridge.next_pairing_key = Mock(return_value=new_key)

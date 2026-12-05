@@ -5,7 +5,7 @@ import select
 import socket
 import time
 
-from .protocol import ACK, GRANT, HELLO, INPUT, NEUTRAL, ZERO, Frame, decode
+from .protocol import DISCONNECT, ACK, GRANT, HELLO, INPUT, NEUTRAL, ZERO, Frame, decode
 
 TIMEOUT = 0.250
 
@@ -39,10 +39,14 @@ class Bridge:
                 self.interrupted = True
             self.change(NEUTRAL)
         if self.owner is not None and now - self.last_seen >= 2.0:
-            if self.next_pairing_key is not None:
-                self.key = self.next_pairing_key()
-            self.owner = None
+            self.end_session()
             self.log(f"Sessão expirada. Entradas={self.received}, lacunas={self.missing}, recusados acumulados={self.rejected}.")
+
+    def end_session(self):
+        self.change(NEUTRAL)
+        if self.next_pairing_key is not None:
+            self.key = self.next_pairing_key()
+        self.owner = None
 
     def receive(self, data, peer, now):
         self.expire(now)
@@ -71,6 +75,12 @@ class Bridge:
                 self.log(f"Celular {peer[0]} encontrado. Aguardando as entradas do controle.")
             if peer == self.owner and frame.client == self.client:
                 return Frame(GRANT, self.client, self.session).encode(self.key)
+            return
+        if frame.kind == DISCONNECT:
+            if (peer == self.owner and frame.client == self.client and frame.session == self.session
+                    and frame.sequence > self.sequence):
+                self.end_session()
+                self.log("Sessão encerrada pelo celular.")
             return
         if (frame.kind != INPUT or peer != self.owner or frame.client != self.client
                 or frame.session != self.session or frame.sequence < self.sequence):

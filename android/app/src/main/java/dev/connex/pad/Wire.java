@@ -8,7 +8,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 final class Wire {
-    static final int HELLO = 1, GRANT = 2, INPUT = 3, ACK = 4;
+    static final int HELLO = 1, GRANT = 2, INPUT = 3, ACK = 4, DISCONNECT = 6;
     static final int SIZE = 57, BODY = 41;
     static final int[] NEUTRAL = new int[7];
     private static final int MAGIC = 0x434e5831;

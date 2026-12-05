@@ -294,7 +294,7 @@ def main():
 
         def update_click():
             if private_release:
-                webbrowser.open("https://github.com/GutoMitzy/connex/releases")
+                check_release()
             elif pending is None:
                 check_release()
             elif bridge and bridge.owner:
@@ -356,9 +356,10 @@ def main():
             elif action == "private_release":
                 private_release = True
                 update_button.state(["!disabled"])
-                update_button.configure(text="Abrir releases no GitHub")
-                status.set("Releases sem acesso público. Entre no GitHub pelo navegador para verificar a versão.")
+                update_button.configure(text="Verificar releases novamente")
+                status.set("GitHub retornou HTTP 404. Tente novamente.")
             elif isinstance(action, tuple) and action[0] == "update":
+                private_release = False
                 _, pending, error = action
                 update_button.state(["!disabled"])
                 update_button.configure(text=("Instalar " + pending[1]) if pending else
@@ -375,6 +376,7 @@ def main():
         if bridge:
             b, lx, ly, rx, ry, lt, rt = bridge.state
             stats.configure(text=f"Datagramas {bridge.datagrams} · recusados {bridge.rejected}\n"
+                            f"Motion DSU: {bridge.motion_server.counter if bridge.motion_server else 0} amostras\n"
                             f"Pacotes {bridge.received} · lacunas {bridge.missing}\n"
                             f"Botões {b:04X} · LT {lt} · RT {rt}\nE ({lx}, {ly}) · D ({rx}, {ry})")
             hint.set(advice())
