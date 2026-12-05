@@ -15,7 +15,6 @@ import java.util.Scanner;
 final class ReleaseUpdate {
     private final Activity activity;
     private final Button button;
-    private boolean privateRelease;
     private File ready;
     private static final String NAME = "ConneX-Android.apk";
     private static final String REPO = "GutoMitzy/connex";
@@ -24,12 +23,13 @@ final class ReleaseUpdate {
         this.activity = activity;
         button = new Button(activity);
         layout.addView(button);
-        button.setOnClickListener(v -> { if (privateRelease) activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + REPO + "/releases"))); else if (ready == null) check(); else install(); });
+        button.setOnClickListener(v -> { if (ready == null) check(); else install(); });
         check();
     }
 
     private static InputStream open(String url) throws IOException {
         URLConnection c = new URL(url).openConnection();
+        c.setUseCaches(false);
         c.setConnectTimeout(10000);
         c.setReadTimeout(30000);
         c.setRequestProperty("User-Agent", "ConneX");
@@ -100,7 +100,7 @@ final class ReleaseUpdate {
                 }
                 message = result == null ? "Versão atual · verificar novamente" : "Instalar ConneX " + best;
             } catch (PrivateReleases e) {
-                activity.runOnUiThread(() -> { privateRelease = true; button.setText("Abrir releases · entrar no GitHub"); button.setEnabled(true); });
+                activity.runOnUiThread(() -> { button.setText("GitHub HTTP 404 · verificar novamente"); button.setEnabled(true); });
                 return;
             } catch (Exception e) { message = "Tentar novamente · " + e.getClass().getSimpleName() + ": " + e.getLocalizedMessage(); }
             final String label = message;

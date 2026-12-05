@@ -161,7 +161,7 @@ final class Link extends Thread {
                     Thread.sleep(80);
                 }
             }
-            if (session != 0) send(socket, wire.encode(Wire.INPUT, client, session, seq+1, Wire.NEUTRAL));
+            if (session != 0) send(socket, wire.encode(Wire.DISCONNECT, client, session, seq+1, Wire.NEUTRAL));
         } catch (Exception e) {
             if (running) status = "Falha de rede: " + e.getClass().getSimpleName() + " · " + e.getMessage();
         }

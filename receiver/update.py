@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 REPO = "GutoMitzy/connex"
 NAME = "ConneX-Windows.exe"
@@ -20,7 +20,9 @@ def version(tag):
 
 def download():
     current = version((Path(sys._MEIPASS) / "VERSION").read_text().strip())
-    with urlopen(f"https://api.github.com/repos/{REPO}/releases?per_page=100", timeout=15) as response:
+    request = Request(f"https://api.github.com/repos/{REPO}/releases?per_page=100",
+                      headers={"User-Agent": "ConneX-Updater", "Accept": "application/vnd.github+json", "Cache-Control": "no-cache"})
+    with urlopen(request, timeout=15) as response:
         releases = json.load(response)
     for release in sorted(releases, key=lambda r: version(r["tag_name"]), reverse=True):
         tag = release["tag_name"]
